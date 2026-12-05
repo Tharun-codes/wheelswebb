@@ -5762,12 +5762,171 @@ app.get("/api/ibb/price", async (req, res) => {
       )
     `);
 
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS bank_vehicle_tiers (
+        id SERIAL PRIMARY KEY,
+        bank_id INTEGER NOT NULL REFERENCES banks(id) ON DELETE CASCADE,
+        bank_name TEXT NOT NULL,
+        tier_name TEXT NOT NULL CHECK (tier_name IN ('Tier 1', 'Tier 2', 'Tier 3', 'Tier 4', 'Stopped Models')),
+        mfg_year INTEGER NOT NULL CHECK (mfg_year BETWEEN 2010 AND 2030),
+        mfg_month INTEGER NOT NULL CHECK (mfg_month BETWEEN 1 AND 12),
+        make TEXT NOT NULL,
+        model TEXT NOT NULL,
+        variant TEXT NOT NULL,
+        created_at TIMESTAMP DEFAULT NOW(),
+        UNIQUE (bank_id, tier_name, mfg_year, mfg_month, make, model, variant)
+      )
+    `);
+
     console.log("✅ loan_policies table ready");
     console.log("✅ policy_field_schemas table ready");
+    console.log("✅ bank_vehicle_tiers table ready");
   } catch (err) {
     console.error("❌ Policy table setup error:", err.message);
   }
 })();
+
+// ── GET /api/tiers?bankId=X ─────────────────────────────────────
+app.get("/api/tiers", async (req, res) => {
+  try {
+    const adminId = parseInt(req.headers["x-admin-id"], 10);
+    if (!adminId || !(await validateUserRole(adminId, "admin"))) {
+      return res.status(403).json({ error: "Admin access only" });
+    }
+
+    const bankId = parseInt(req.query.bankId, 10);
+    if (!bankId) return res.status(400).json({ error: "bankId is required" });
+
+    const { rows } = await pool.query(
+      "SELECT * FROM bank_vehicle_tiers WHERE bank_id = $1 ORDER BY tier_name, make, model, variant",
+      [bankId]
+    );
+    res.json(rows);
+  } catch (err) {
+    console.error("GET /api/tiers error:", err);
+    res.status(500).json({ error: "Failed to load tier vehicles" });
+  }
+});
+
+// ── POST /api/tiers ─────────────────────────────────────────────
+app.post("/api/tiers", async (req, res) => {
+  try {
+    const adminId = parseInt(req.headers["x-admin-id"], 10);
+    if (!adminId || !(await validateUserRole(adminId, "admin"))) {
+      return res.status(403).json({ error: "Admin access only" });
+    }
+
+    const { bankId, tierName, mfgYear, mfgMonth, make, model, variant } = req.body;
+    const parsedBankId = Number(bankId);
+    const parsedYear = Number(mfgYear);
+    const parsedMonth = Number(mfgMonth);
+    const validTiers = ["Tier 1", "Tier 2", "Tier 3", "Tier 4", "Stopped Models"];
+
+    if (!Number.isInteger(parsedBankId) || parsedBankId <= 0 ||
+        !validTiers.includes(tierName) ||
+        !Number.isInteger(parsedYear) || parsedYear < 2010 || parsedYear > 2030 ||
+        !Number.isInteger(parsedMonth) || parsedMonth < 1 || parsedMonth > 12 ||
+        ![make, model, variant].every(value => typeof value === "string" && value.trim())) {
+      return res.status(400).json({ error: "Valid bank, tier, manufacturing date, make, model and variant are required" });
+    }
+
+    const client = await pool.connect();
+    let transactionOpen = false;
+    try {
+      await client.query("BEGIN");
+      transactionOpen = true;
+
+      const bankResult = await client.query(
+        "SELECT bank_name FROM banks WHERE id = $1 FOR UPDATE",
+        [parsedBankId]
+      );
+      if (!bankResult.rows.length) {
+        await client.query("ROLLBACK");
+        transactionOpen = false;
+        return res.status(404).json({ error: "Bank not found" });
+      }
+
+      const existingModel = await client.query(`
+        SELECT tier_name
+        FROM bank_vehicle_tiers
+        WHERE bank_id = $1
+          AND LOWER(make) = LOWER($2) AND LOWER(model) = LOWER($3)
+          AND tier_name <> $4
+        LIMIT 1
+      `, [parsedBankId, make.trim(), model.trim(), tierName]);
+      if (existingModel.rows.length) {
+        await client.query("ROLLBACK");
+        transactionOpen = false;
+        return res.status(409).json({
+          error: `This model is already assigned to ${existingModel.rows[0].tier_name}`
+        });
+      }
+
+      const existingVariant = await client.query(`
+        SELECT id
+        FROM bank_vehicle_tiers
+        WHERE bank_id = $1
+          AND LOWER(make) = LOWER($2) AND LOWER(model) = LOWER($3)
+          AND LOWER(variant) = LOWER($4)
+        LIMIT 1
+      `, [parsedBankId, make.trim(), model.trim(), variant.trim()]);
+      if (existingVariant.rows.length) {
+        await client.query("ROLLBACK");
+        transactionOpen = false;
+        return res.status(409).json({ error: "This vehicle is already assigned to a tier" });
+      }
+
+      const { rows } = await client.query(`
+        INSERT INTO bank_vehicle_tiers
+          (bank_id, bank_name, tier_name, mfg_year, mfg_month, make, model, variant)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        RETURNING *
+      `, [
+        parsedBankId, bankResult.rows[0].bank_name, tierName, parsedYear, parsedMonth,
+        make.trim(), model.trim(), variant.trim()
+      ]);
+
+      await client.query("COMMIT");
+      transactionOpen = false;
+      res.status(201).json({ success: true, tier: rows[0] });
+    } catch (err) {
+      if (transactionOpen) {
+        await client.query("ROLLBACK");
+        transactionOpen = false;
+      }
+      throw err;
+    } finally {
+      client.release();
+    }
+  } catch (err) {
+    console.error("POST /api/tiers error:", err);
+    res.status(500).json({ error: "Failed to save tier vehicle" });
+  }
+});
+
+// ── DELETE /api/tiers/:id ───────────────────────────────────────
+app.delete("/api/tiers/:id", async (req, res) => {
+  try {
+    const adminId = parseInt(req.headers["x-admin-id"], 10);
+    if (!adminId || !(await validateUserRole(adminId, "admin"))) {
+      return res.status(403).json({ error: "Admin access only" });
+    }
+
+    const id = parseInt(req.params.id, 10);
+    const bankId = parseInt(req.query.bankId, 10);
+    if (!id || !bankId) return res.status(400).json({ error: "Valid tier and bank IDs are required" });
+
+    const { rowCount } = await pool.query(
+      "DELETE FROM bank_vehicle_tiers WHERE id = $1 AND bank_id = $2",
+      [id, bankId]
+    );
+    if (!rowCount) return res.status(404).json({ error: "Tier vehicle not found" });
+    res.json({ success: true });
+  } catch (err) {
+    console.error("DELETE /api/tiers/:id error:", err);
+    res.status(500).json({ error: "Failed to remove tier vehicle" });
+  }
+});
 
 // ── GET /api/policies?bankId=X ──────────────────────────────────
 app.get("/api/policies", async (req, res) => {

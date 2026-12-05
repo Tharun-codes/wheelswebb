@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tier Management | WheelsWeb</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/admin.css" />
+  <style>
+    .tier-layout {
+      display: grid;
+      grid-template-columns: 280px minmax(0, 1fr);
+      gap: 24px;
+      margin-top: 24px;
+      min-height: calc(100vh - 180px);
+    }
+
+    .tier-left,
+    .tier-right {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 8px 24px rgba(2, 6, 23, .05);
+    }
+
+    .tier-left {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .tier-search {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+    }
+
+    .tier-bank-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 0;
+      margin: 0;
+      list-style: none;
+      overflow-y: auto;
+      max-height: 600px;
+    }
+
+    .tier-bank-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 14px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: #fcfdfe;
+      color: var(--text);
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    .tier-bank-item:hover,
+    .tier-bank-item.active {
+      border-color: var(--primary);
+      background: #eff6ff;
+      color: var(--primary);
+    }
+
+    .tier-right {
+      min-width: 0;
+      min-height: 500px;
+    }
+
+    .tier-placeholder {
+      display: grid;
+      place-content: center;
+      min-height: 430px;
+      color: var(--muted);
+      text-align: center;
+      gap: 12px;
+    }
+
+    .tier-placeholder span {
+      font-size: 44px;
+      opacity: .5;
+    }
+
+    .tier-header,
+    .tier-content-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .tier-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 22px 0;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+    }
+
+    .tier-tab {
+      padding: 9px 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--muted);
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .tier-tab.active {
+      border-color: var(--primary);
+      background: #eff6ff;
+      color: var(--primary);
+    }
+
+    .tier-form {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin: 18px 0 24px;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #f8fafc;
+    }
+
+    .tier-form[hidden] {
+      display: none;
+    }
+
+    .tier-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .tier-field label {
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .tier-field select {
+      width: 100%;
+      min-height: 40px;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--text);
+    }
+
+    .tier-form-actions {
+      grid-column: 1 / -1;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .tier-table-wrap {
+      overflow-x: auto;
+    }
+
+    .tier-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 14px;
+      background: #fff;
+    }
+
+    .tier-table th,
+    .tier-table td {
+      padding: 12px;
+      border-bottom: 1px solid #f1f5f9;
+      text-align: left;
+      font-size: 13px;
+    }
+
+    .tier-table th {
+      color: var(--text);
+      background: #fbfdff;
+    }
+
+    .tier-table td {
+      color: var(--muted);
+    }
+
+    .tier-empty,
+    .tier-error {
+      padding: 24px 12px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .tier-error {
+      color: var(--error);
+    }
+
+    .tier-status {
+      grid-column: 1 / -1;
+      min-height: 18px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .tier-remove {
+      padding: 6px 9px;
+      border: 1px solid #fecaca;
+      border-radius: 7px;
+      background: #fff5f5;
+      color: var(--error);
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    @media (max-width: 760px) {
+      .tier-layout {
+        grid-template-columns: 1fr;
+      }
+
+      .tier-form {
+        grid-template-columns: 1fr;
+      }
+
+      .tier-header,
+      .tier-content-header {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="admin-container">
+    <div class="admin-header">
+      <div class="admin-title">
+        <h1>Tier Management</h1>
+        <div class="admin-subtitle">Configure vehicle tiers and stopped models for each bank</div>
+      </div>
+      <div class="admin-actions">
+        <a href="/dashboard.html" class="back-button">← Back to Dashboard</a>
+      </div>
+    </div>
+
+    <div class="tier-layout">
+      <aside class="tier-left">
+        <h3>🏦 Banks</h3>
+        <input type="search" id="tierBankSearch" class="tier-search" placeholder="Search banks..." />
+        <ul class="tier-bank-list" id="tierBankList">
+          <li class="tier-empty">Loading banks...</li>
+        </ul>
+      </aside>
+
+      <section class="tier-right" id="tierRight">
+        <div class="tier-placeholder">
+          <span>🚘</span>
+          <p>Select a bank to manage its vehicle tiers</p>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/js/tier-management.js"></script>
+</body>
+
+</html>

@@ -20,6 +20,7 @@ const assignMenu = document.getElementById("assignEmployeesMenu");
 const dealerKhataMenu = document.getElementById("dealerKhataMenu");
 const bankManagementMenu = document.getElementById("bankManagementMenu");
 const policyManagementMenu = document.getElementById("policyManagementMenu");
+const tierManagementMenu = document.getElementById("tierManagementMenu");
 const myKhataMenu = document.getElementById("myKhataMenu");
 const profileMenu = document.getElementById("profileMenu");
 const startNewApplicationBtn = document.getElementById("startNewApplicationBtn");
@@ -33,6 +34,7 @@ if (user.role === "admin") {
   if (dealerKhataMenu) dealerKhataMenu.style.display = "block";
   if (bankManagementMenu) bankManagementMenu.style.display = "block";
   if (policyManagementMenu) policyManagementMenu.style.display = "block";
+  if (tierManagementMenu) tierManagementMenu.style.display = "block";
   if (profileMenu) profileMenu.style.display = "none";
   
   // Show notification bell for admins
@@ -61,6 +63,8 @@ if (user.role === "admin") {
   if (assignMenu) assignMenu.style.display = "none";
   if (dealerKhataMenu) dealerKhataMenu.style.display = "none";
   if (bankManagementMenu) bankManagementMenu.style.display = "none";
+  if (policyManagementMenu) policyManagementMenu.style.display = "none";
+  if (tierManagementMenu) tierManagementMenu.style.display = "none";
 } else {
   // Hide for manager and employee roles
   if (adminMenu) adminMenu.style.display = "none";
@@ -68,6 +72,7 @@ if (user.role === "admin") {
   if (dealerKhataMenu) dealerKhataMenu.style.display = "none";
   if (bankManagementMenu) bankManagementMenu.style.display = "none";
   if (policyManagementMenu) policyManagementMenu.style.display = "none";
+  if (tierManagementMenu) tierManagementMenu.style.display = "none";
   if (myKhataMenu) myKhataMenu.style.display = "none";
 }
 

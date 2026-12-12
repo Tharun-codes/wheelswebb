@@ -502,6 +502,11 @@ function submitDealerForm() {
     data[key] = value;
   }
 
+  document.querySelectorAll("#vehicleInfoSection input, #vehicleInfoSection select, #vehicleInfoSection textarea")
+    .forEach(field => {
+      if (field.id) data[field.id] = field.value;
+    });
+
   // 🎯 Ensure source is set to "Dealer" for dealer submissions
   data.source = 'Dealer';
 
@@ -1787,26 +1792,45 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   }
 
-  // IBB toggle icon — show/hide the IBB check panel
-  const ibbToggleIcon = document.getElementById("ibbToggleIcon");
-  const ibbPriceCheckPanel = document.getElementById("ibbPriceCheckPanel");
+  const vehicleInfoSection = document.getElementById("vehicleInfoSection");
+  const vehicleInfoLockButton = document.getElementById("vehicleInfoLockButton");
+  const vehicleInfoLockStatus = document.getElementById("vehicleInfoLockStatus");
 
-  if (ibbToggleIcon && ibbPriceCheckPanel) {
-    let ibbPanelOpen = false;
-    ibbToggleIcon.addEventListener("click", () => {
-      ibbPanelOpen = !ibbPanelOpen;
-      if (ibbPanelOpen) {
-        ibbPriceCheckPanel.style.maxHeight = "200px";
-        ibbPriceCheckPanel.style.opacity = "1";
-        ibbToggleIcon.style.transform = "scale(1.12)";
-        ibbToggleIcon.style.boxShadow = "0 6px 18px rgba(79,70,229,0.55)";
-        ibbToggleIcon.title = "Hide IBB Valuation Price";
+  if (vehicleInfoSection && vehicleInfoLockButton) {
+    const controls = Array.from(
+      vehicleInfoSection.querySelectorAll("input, select, textarea, button")
+    ).filter(control => control !== vehicleInfoLockButton && control.type !== "hidden");
+    const originalDisabledState = new Map();
+
+    vehicleInfoLockButton.addEventListener("click", () => {
+      const isLocked = vehicleInfoLockButton.getAttribute("aria-pressed") === "true";
+      if (!isLocked) {
+        const incompleteField = Array.from(vehicleInfoSection.querySelectorAll("[required]"))
+          .find(field => !field.disabled && !field.closest(".hidden") && !field.checkValidity());
+        if (incompleteField) {
+          incompleteField.reportValidity();
+          return;
+        }
+
+        controls.forEach(control => {
+          originalDisabledState.set(control, control.disabled);
+          control.disabled = true;
+        });
+        vehicleInfoLockButton.textContent = "✏️ Edit";
+        vehicleInfoLockButton.title = "Edit vehicle information";
+        vehicleInfoLockButton.setAttribute("aria-pressed", "true");
+        if (vehicleInfoLockStatus) vehicleInfoLockStatus.style.display = "block";
       } else {
-        ibbPriceCheckPanel.style.maxHeight = "0";
-        ibbPriceCheckPanel.style.opacity = "0";
-        ibbToggleIcon.style.transform = "scale(1)";
-        ibbToggleIcon.style.boxShadow = "0 4px 12px rgba(79,70,229,0.4)";
-        ibbToggleIcon.title = "Check IBB Valuation Price";
+        controls.forEach(control => {
+          if (originalDisabledState.has(control)) {
+            control.disabled = originalDisabledState.get(control);
+          }
+        });
+        originalDisabledState.clear();
+        vehicleInfoLockButton.textContent = "🔒 Lock";
+        vehicleInfoLockButton.title = "Lock vehicle information";
+        vehicleInfoLockButton.setAttribute("aria-pressed", "false");
+        if (vehicleInfoLockStatus) vehicleInfoLockStatus.style.display = "none";
       }
     });
   }
@@ -2767,11 +2791,6 @@ const proprietorshipInfo = document.getElementById("proprietorshipInfo");
 const addAltNoBtn = document.getElementById("addAltNoBtn");
 const extraAltMobileContainer = document.getElementById("extraAltMobileContainer");
 const extraAltMobileInput = document.getElementById("extraAltMobile");
-const cibilDisplay = document.getElementById("cibilDisplay");
-const cibilPromptBtn = document.getElementById("cibilPromptBtn");
-const cibilScoreInput = document.getElementById("cibilScore");
-const cibilIndicatorInput = document.getElementById("cibilIndicator");
-const cibilColorButtons = document.querySelectorAll(".cibil-color-btn");
 const cibilToggleBtn = document.getElementById("cibilToggleBtn");
 const cibilDetailsSection = document.getElementById("cibilDetails");
 const motorInsuranceFields = document.getElementById("motorInsuranceFields");
@@ -2780,52 +2799,14 @@ const additionalApplicantsContainer = document.getElementById("additionalApplica
 let additionalApplicantCount = 0;
 const MAX_ADDITIONAL_APPLICANTS = 2;
 
-function updateCibilDisplay(score) {
-  if (!cibilDisplay) return;
-  if (score) {
-    cibilDisplay.textContent = `Score: ${score}`;
-  } else {
-    cibilDisplay.textContent = "Not Entered";
+document.querySelectorAll("select[data-bounce-count]").forEach(select => {
+  for (let count = 0; count <= 99; count++) {
+    const option = document.createElement("option");
+    option.value = String(count);
+    option.textContent = String(count);
+    select.appendChild(option);
   }
-}
-
-function setCibilIndicator(color) {
-  if (!cibilDisplay || !cibilIndicatorInput) return;
-  cibilDisplay.classList.remove("red", "yellow", "green");
-  cibilColorButtons.forEach((btn) => btn.classList.remove("active"));
-  if (color) {
-    cibilDisplay.classList.add(color);
-    cibilIndicatorInput.value = color;
-    const activeBtn = Array.from(cibilColorButtons).find(
-      (btn) => btn.dataset.color === color
-    );
-    if (activeBtn) activeBtn.classList.add("active");
-  } else {
-    cibilIndicatorInput.value = "";
-  }
-}
-
-if (cibilPromptBtn && cibilScoreInput) {
-  cibilPromptBtn.addEventListener("click", () => {
-    const current = cibilScoreInput.value || "";
-    const value = prompt("Enter CIBIL Score", current);
-    if (value === null) return;
-    const trimmed = value.trim();
-    cibilScoreInput.value = trimmed;
-    updateCibilDisplay(trimmed);
-  });
-  updateCibilDisplay(cibilScoreInput.value);
-}
-
-if (cibilColorButtons.length) {
-  cibilColorButtons.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const color = btn.dataset.color;
-      setCibilIndicator(color);
-    });
-  });
-  setCibilIndicator(cibilIndicatorInput?.value || "");
-}
+});
 
 if (cibilToggleBtn && cibilDetailsSection) {
   const updateToggleUi = () => {
@@ -3222,12 +3203,13 @@ function createAdditionalApplicantBlock(index) {
         <option value="">CUSTOMER PROFILE *</option>
         <option>Self-Employed</option>
         <option>Salaried</option>
-        <option>Cash Salaried</option>
-        <option>Pensioner</option>
+        <option>ITR</option>
+        <option>Agriculture</option>
+        <option>Pension</option>
       </select>
     </div>
 
-        <div class="form-field">
+    <div class="form-field">
       <label for="additionalApplicant${index}BusinessName">
         BUSINESS / OFFICE NAME *
       </label>
@@ -3236,6 +3218,18 @@ function createAdditionalApplicantBlock(index) {
         required
         data-uppercase
       />
+    </div>
+
+    <div class="form-field">
+      <label for="additionalApplicant${index}RTCOwnerRelation">RTC OWNER RELATION</label>
+      <select id="additionalApplicant${index}RTCOwnerRelation">
+        <option value="">Select RTC Owner Relation</option>
+        <option>Self</option>
+        <option>Co-Applicant</option>
+        <option>Parents</option>
+        <option>Grand Parents</option>
+        <option>Guarantor</option>
+      </select>
     </div>
 
     <div id="additionalApplicant${index}ProprietorshipInfoField" class="form-field hidden">
@@ -3264,13 +3258,16 @@ function createAdditionalApplicantBlock(index) {
       <label for="additionalApplicant${index}BusinessProof">
         BUSINESS PROOF *
       </label>
-      <div class="multi-select-container">
-        <div class="multi-select-display" id="additionalApplicant${index}BusinessProofDisplay">
-          <span class="multi-select-placeholder">Select Business Proof...</span>
-        </div>
-        <div class="multi-select-dropdown" id="additionalApplicant${index}BusinessProofDropdown"></div>
-        <input type="hidden" id="additionalApplicant${index}BusinessProof" />
-      </div>
+      <select id="additionalApplicant${index}BusinessProof" required>
+        <option value="">BUSINESS PROOF *</option>
+        <option>NIP</option>
+        <option>Pay slips</option>
+        <option>RTC</option>
+        <option>GST</option>
+        <option>ITR</option>
+        <option>License</option>
+        <option>Pension Statements</option>
+      </select>
     </div>
 
     <div class="form-field" style="grid-column: span 3;">
@@ -3348,7 +3345,6 @@ function initializeAdditionalApplicants() {
     initAdditionalApplicantSpouseField(visibleIndex);
     initAdditionalApplicantTypeField(visibleIndex);
     initAdditionalApplicantProprietorshipField(visibleIndex);
-    initAdditionalApplicantBusinessProof(visibleIndex);
     initAdditionalApplicantAddressCopy(visibleIndex);
 
     // Re-apply validation to dynamically created fields
@@ -4126,11 +4122,6 @@ if (loanId) {
 
 
       // =========================
-      // 2️⃣ Restore CIBIL UI
-      // =========================
-      updateCibilDisplay(data.cibilScore);
-      setCibilIndicator(data.cibilIndicator);
-      // =========================
       // 3️⃣ FORCE Disbursed fields to show on edit
       // =========================
       if (loanStage && loanStage.value === "Disbursed") {
@@ -4210,7 +4201,6 @@ if (loanId) {
           initAdditionalApplicantSpouseField(visibleIndex);
           initAdditionalApplicantTypeField(visibleIndex);
           initAdditionalApplicantProprietorshipField(visibleIndex);
-          initAdditionalApplicantBusinessProof(visibleIndex);
           initAdditionalApplicantAddressCopy(visibleIndex);
 
 
@@ -4224,8 +4214,30 @@ if (loanId) {
           Object.keys(applicant).forEach(key => {
             const fieldId = `additionalApplicant${visibleIndex}${key}`;
             const el = document.getElementById(fieldId);
-            if (el) el.value = applicant[key];
+            if (!el) return;
+
+            const savedValue = String(applicant[key] ?? "");
+            if (
+              key === "BusinessProof" &&
+              el instanceof HTMLSelectElement &&
+              savedValue &&
+              !Array.from(el.options).some(option => option.value === savedValue)
+            ) {
+              const savedOption = document.createElement("option");
+              savedOption.value = savedValue;
+              savedOption.textContent = `Previously saved: ${savedValue}`;
+              el.appendChild(savedOption);
+              el.addEventListener("change", () => {
+                if (el.value !== savedValue) savedOption.remove();
+              });
+            }
+
+            el.value = savedValue;
           });
+
+          document
+            .getElementById(`additionalApplicant${visibleIndex}EmploymentProfile`)
+            ?.dispatchEvent(new Event("change"));
 
 
 
@@ -4454,7 +4466,8 @@ function initAdditionalApplicantProprietorshipField(index) {
   if (!employmentProfileSelect || !proprietorshipInfoField || !proprietorshipInfoSelect) return;
 
   function toggleProprietorshipInfoField() {
-    const needsProprietorshipInfo = employmentProfileSelect.value === "Self-Employed";
+    const needsProprietorshipInfo = ["Self-Employed", "ITR", "Agriculture"]
+      .includes(employmentProfileSelect.value);
     proprietorshipInfoField.classList.toggle("hidden", !needsProprietorshipInfo);
     proprietorshipInfoSelect.required = needsProprietorshipInfo;
     if (!needsProprietorshipInfo) proprietorshipInfoSelect.value = "";
@@ -4504,96 +4517,6 @@ function initAdditionalApplicantAddressCopy(index) {
   copyPermanentFromCurrent(); // Initialize on load
 }
 
-function initAdditionalApplicantBusinessProof(index) {
-  const businessProofOptions = [
-    "NIP",
-    "Pay slips",
-    "RTC",
-    "GST",
-    "ITR",
-    "License",
-    "Pension Statements"
-  ];
-
-  const display = document.getElementById(`additionalApplicant${index}BusinessProofDisplay`);
-  const dropdown = document.getElementById(`additionalApplicant${index}BusinessProofDropdown`);
-  const hiddenInput = document.getElementById(`additionalApplicant${index}BusinessProof`);
-
-  if (!display || !dropdown || !hiddenInput) return;
-
-  let selectedBusinessProof = [];
-
-  function renderBusinessProofDropdown() {
-    dropdown.innerHTML = "";
-
-    businessProofOptions.forEach(option => {
-      const optionDiv = document.createElement("div");
-      optionDiv.className = "multi-select-option";
-      if (selectedBusinessProof.includes(option)) {
-        optionDiv.classList.add("selected");
-      }
-      optionDiv.textContent = option;
-
-      optionDiv.addEventListener("click", () => toggleBusinessProofOption(option));
-      dropdown.appendChild(optionDiv);
-    });
-  }
-
-  function toggleBusinessProofOption(option) {
-    const index = selectedBusinessProof.indexOf(option);
-    if (index > -1) {
-      selectedBusinessProof.splice(index, 1);
-    } else {
-      selectedBusinessProof.push(option);
-    }
-
-    updateBusinessProofDisplay();
-    renderBusinessProofDropdown();
-
-    // Update hidden input value
-    hiddenInput.value = selectedBusinessProof.join(", ");
-  }
-
-  function updateBusinessProofDisplay() {
-    display.innerHTML = "";
-
-    if (selectedBusinessProof.length === 0) {
-      display.innerHTML = '<span class="multi-select-placeholder">Select Business Proof...</span>';
-    } else {
-      selectedBusinessProof.forEach(opt => {
-        const tag = document.createElement("span");
-        tag.className = "multi-select-tag";
-        tag.textContent = opt;
-        const removeBtn = document.createElement("span");
-        removeBtn.textContent = "×";
-        removeBtn.style.cursor = "pointer";
-        removeBtn.style.marginLeft = "4px";
-        removeBtn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          toggleBusinessProofOption(opt);
-        });
-        tag.appendChild(removeBtn);
-        display.appendChild(tag);
-      });
-    }
-  }
-
-  // Toggle dropdown visibility
-  display.addEventListener("click", () => {
-    dropdown.classList.toggle("active");
-  });
-
-  // Close dropdown when clicking outside
-  document.addEventListener("click", (e) => {
-    if (!display.contains(e.target) && !dropdown.contains(e.target)) {
-      dropdown.classList.remove("active");
-    }
-  });
-
-  // Initialize
-  renderBusinessProofDropdown();
-  updateBusinessProofDisplay();
-}
 let dealerOptionsPromise = null;
 
 function normalizeDealerMobile(value) {

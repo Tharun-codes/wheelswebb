@@ -143,7 +143,8 @@
       gap: 6px;
     }
 
-    .tier-field label {
+    .tier-field label,
+    .tier-multi-label {
       font-size: 12px;
       font-weight: 700;
     }
@@ -156,6 +157,120 @@
       border-radius: 8px;
       background: #fff;
       color: var(--text);
+    }
+
+    .tier-field select[multiple] {
+      min-height: 132px;
+    }
+
+    .tier-multi-select {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .tier-multi-search {
+      width: 100%;
+      min-height: 38px;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--text);
+    }
+
+    .tier-multi-actions {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .tier-multi-actions button {
+      padding: 5px 8px;
+      border: 0;
+      background: transparent;
+      color: var(--primary);
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .tier-multi-actions button:disabled {
+      color: var(--muted);
+      cursor: default;
+    }
+
+    .tier-multi-options {
+      max-height: 176px;
+      overflow-y: auto;
+      padding: 4px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+    }
+
+    .tier-multi-option {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 8px;
+      border-radius: 6px;
+      color: var(--text);
+      cursor: pointer;
+      font-size: 13px;
+      line-height: 1.35;
+      overflow-wrap: anywhere;
+    }
+
+    .tier-multi-option:hover {
+      background: #f1f5f9;
+    }
+
+    .tier-multi-option input {
+      flex: 0 0 auto;
+      margin: 2px 0 0;
+      accent-color: var(--primary);
+    }
+
+    .tier-multi-option[hidden] {
+      display: none;
+    }
+
+    .tier-multi-empty,
+    .tier-multi-count {
+      padding: 7px 8px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .tier-multi-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tier-multi-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      max-width: 100%;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: var(--primary);
+      font-size: 12px;
+      overflow-wrap: anywhere;
+    }
+
+    .tier-multi-chip button {
+      border: 0;
+      padding: 0;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+      font-size: 16px;
+      line-height: 1;
     }
 
     .tier-form-actions {
@@ -191,6 +306,45 @@
 
     .tier-table td {
       color: var(--muted);
+    }
+
+    .tier-bulk {
+      display: flex;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 18px;
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #f8fafc;
+    }
+
+    .tier-bulk label {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .tier-bulk input,
+    .tier-value-input {
+      width: 130px;
+      min-height: 36px;
+      padding: 7px 9px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: #fff;
+      color: var(--text);
+    }
+
+    .tier-row-actions {
+      white-space: nowrap;
+    }
+
+    .tier-row-actions button {
+      margin-right: 5px;
     }
 
     .tier-empty,

@@ -653,110 +653,6 @@
 
 
 
-    .cibil-display {
-
-      padding: 1rem;
-
-      border: 2px solid var(--gray-200);
-
-      border-radius: var(--border-radius);
-
-      font-weight: 700;
-
-      text-align: center;
-
-      background: white;
-
-      transition: var(--transition);
-
-    }
-
-
-
-    .cibil-display.red {
-
-      background: #fef2f2;
-
-      color: var(--error-color);
-
-      border-color: #fca5a5;
-
-    }
-
-
-
-    .cibil-display.yellow {
-
-      background: #fffbeb;
-
-      color: var(--warning-color);
-
-      border-color: #fcd34d;
-
-    }
-
-
-
-    .cibil-display.green {
-
-      background: #f0fdf4;
-
-      color: var(--success-color);
-
-      border-color: #86efac;
-
-    }
-
-
-
-    .cibil-color-options {
-
-      display: flex;
-
-      gap: 0.75rem;
-
-      justify-content: center;
-
-    }
-
-
-
-    .cibil-color-btn {
-
-      width: 48px;
-
-      height: 48px;
-
-      border-radius: 50%;
-
-      border: 3px solid transparent;
-
-      cursor: pointer;
-
-      transition: var(--transition);
-
-    }
-
-
-
-    .cibil-color-btn:hover {
-
-      transform: scale(1.1);
-
-    }
-
-
-
-    .cibil-color-btn.active {
-
-      box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.1);
-
-      border-color: var(--gray-800);
-
-    }
-
-
-
     .additional-applicants {
 
       display: flex;
@@ -1437,13 +1333,22 @@
 
 
 
-          <div class="section dealer-visible">
+          <div class="section dealer-visible" id="vehicleInfoSection">
 
             <div class="section-header">
 
               <h3>Vehicle Information</h3>
+              <button type="button" id="vehicleInfoLockButton" aria-pressed="false"
+                title="Lock vehicle information"
+                style="border:1px solid #cbd5e1;background:#f8fafc;color:#334155;border-radius:8px;padding:0.55rem 0.9rem;font-weight:600;cursor:pointer;">
+                🔒 Lock
+              </button>
 
             </div>
+            <p id="vehicleInfoLockStatus" role="status" aria-live="polite"
+              style="display:none;margin:0 0 0.75rem;color:#475569;font-size:0.85rem;">
+              Vehicle information is locked. Select Edit to make changes.
+            </p>
 
             <div class="grid-4">
 
@@ -1569,25 +1474,14 @@
 
 
 
-              <!-- IBB toggle icon + collapsible panel -->
-              <div
-                style="grid-column: span 4; display: flex; justify-content: flex-end; align-items: center; margin-top: 0.5rem;">
-                <button type="button" id="ibbToggleIcon" title="Check IBB Valuation Price"
-                  style="background: linear-gradient(135deg, #4f46e5, #06b6d4); color: white; border: none; border-radius: 50%; width: 40px; height: 40px; font-size: 1.2rem; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(79,70,229,0.4); transition: all 0.25s; flex-shrink: 0;">
-                  🔍
-                </button>
-              </div>
-
-              <!-- Collapsible IBB panel (hidden by default) -->
-              <div id="ibbPriceCheckPanel"
-                style="grid-column: span 4; overflow: hidden; max-height: 0; transition: max-height 0.35s ease, opacity 0.3s ease; opacity: 0;">
+              <div id="ibbPriceCheckPanel" style="grid-column: span 4;">
                 <div
                   style="background: linear-gradient(135deg, rgba(79,70,229,0.05), rgba(6,182,212,0.05)); border: 1.5px solid rgba(79,70,229,0.2); border-radius: 12px; padding: 1rem 1.25rem; text-align: center; margin-top: 0.5rem;">
                   <p style="font-size: 0.85rem; color: #6b7280; margin-bottom: 0.75rem;">Fill in vehicle details above,
                     then check IBB valuation</p>
                   <button type="button" id="btnCheckIbbPrice" class="icon-btn plus-state"
                     style="background: linear-gradient(135deg, #4f46e5, #06b6d4); font-size: 1rem; padding: 0.75rem 1.5rem; color: white; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.2s; box-shadow: 0 4px 14px rgba(79,70,229,0.35);">
-                    🔍 Check IBB Valuation Price
+                    Check IBB Valuation Price
                   </button>
                 </div>
               </div>
@@ -1746,6 +1640,15 @@
 
                 <input id="aadhar" data-numbers maxlength="12" />
 
+              </div>
+
+              <div class="form-field">
+                <label for="aadharPanLinked">AADHAR PAN-LINKED</label>
+                <select id="aadharPanLinked">
+                  <option value="">Select</option>
+                  <option value="Yes">Yes</option>
+                  <option value="No">No</option>
+                </select>
               </div>
 
 
@@ -2353,47 +2256,48 @@
 
               <div class="form-field">
 
-                <label>CIBIL SCORE</label>
-
-                <div id="cibilDisplay" class="cibil-display">Not Entered</div>
-
-                <input type="hidden" id="cibilScore" />
+                <label for="cibilScore">CIBIL SCORE</label>
+                <input id="cibilScore" type="number" min="0" max="900" step="1" placeholder="Enter CIBIL score" />
 
               </div>
 
-
-
               <div class="form-field">
-
-                <label>UPDATE SCORE</label>
-
-                <button type="button" id="cibilPromptBtn" class="ghost-btn" style="width: 100%;">
-
-                  Click Here
-
-                </button>
-
+                <label for="recent3MonthsBounces">RECENT 3 MONTHS BOUNCES</label>
+                <select id="recent3MonthsBounces" data-bounce-count>
+                  <option value="">Select</option>
+                </select>
               </div>
 
-
+              <div class="form-field">
+                <label for="recent6MonthsBounces">RECENT 6 MONTHS BOUNCES</label>
+                <select id="recent6MonthsBounces" data-bounce-count>
+                  <option value="">Select</option>
+                </select>
+              </div>
 
               <div class="form-field">
+                <label for="recent12MonthsBounces">RECENT 12 MONTHS BOUNCES</label>
+                <select id="recent12MonthsBounces" data-bounce-count>
+                  <option value="">Select</option>
+                </select>
+              </div>
 
-                <label>INDICATOR</label>
+              <div class="form-field">
+                <label for="writtenOff">WRITTEN OFF</label>
+                <select id="writtenOff">
+                  <option value="">Select</option>
+                  <option value="Yes">Yes</option>
+                  <option value="No">No</option>
+                </select>
+              </div>
 
-                <div class="cibil-color-options">
-
-                  <button type="button" class="cibil-color-btn" data-color="red" aria-label="Mark CIBIL Red"></button>
-
-                  <button type="button" class="cibil-color-btn" data-color="yellow"
-                    aria-label="Mark CIBIL Yellow"></button>
-
-                  <button type="button" class="cibil-color-btn" data-color="green"
-                    aria-label="Mark CIBIL Green"></button>
-
-                </div>
-
-                <input type="hidden" id="cibilIndicator" />
+              <div class="form-field">
+                <label for="od">OD</label>
+                <select id="od">
+                  <option value="">Select</option>
+                  <option value="Yes">Yes</option>
+                  <option value="No">No</option>
+                </select>
 
               </div>
 

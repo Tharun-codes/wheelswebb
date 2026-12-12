@@ -5777,6 +5777,11 @@ app.get("/api/ibb/price", async (req, res) => {
         UNIQUE (bank_id, tier_name, mfg_year, mfg_month, make, model, variant)
       )
     `);
+    await pool.query(`
+      ALTER TABLE bank_vehicle_tiers
+      ADD COLUMN IF NOT EXISTS ltv_amount NUMERIC(12, 2),
+      ADD COLUMN IF NOT EXISTS tenure INTEGER
+    `);
 
     console.log("✅ loan_policies table ready");
     console.log("✅ policy_field_schemas table ready");
@@ -5816,17 +5821,25 @@ app.post("/api/tiers", async (req, res) => {
       return res.status(403).json({ error: "Admin access only" });
     }
 
-    const { bankId, tierName, mfgYear, mfgMonth, make, model, variant } = req.body;
+    const { bankId, tierName, mfgYear, mfgMonth, make, model, variant, vehicles } = req.body;
     const parsedBankId = Number(bankId);
     const parsedYear = Number(mfgYear);
     const parsedMonth = Number(mfgMonth);
     const validTiers = ["Tier 1", "Tier 2", "Tier 3", "Tier 4", "Stopped Models"];
+    const vehicleEntries = Array.isArray(vehicles)
+      ? vehicles
+      : (typeof model === "string" && typeof variant === "string" ? [{ model, variant }] : []);
 
     if (!Number.isInteger(parsedBankId) || parsedBankId <= 0 ||
         !validTiers.includes(tierName) ||
         !Number.isInteger(parsedYear) || parsedYear < 2010 || parsedYear > 2030 ||
         !Number.isInteger(parsedMonth) || parsedMonth < 1 || parsedMonth > 12 ||
-        ![make, model, variant].every(value => typeof value === "string" && value.trim())) {
+        typeof make !== "string" || !make.trim() ||
+        !vehicleEntries.length ||
+        !vehicleEntries.every(entry =>
+          typeof entry.model === "string" && entry.model.trim() &&
+          typeof entry.variant === "string" && entry.variant.trim()
+        )) {
       return res.status(400).json({ error: "Valid bank, tier, manufacturing date, make, model and variant are required" });
     }
 
@@ -5846,49 +5859,60 @@ app.post("/api/tiers", async (req, res) => {
         return res.status(404).json({ error: "Bank not found" });
       }
 
-      const existingModel = await client.query(`
-        SELECT tier_name
-        FROM bank_vehicle_tiers
-        WHERE bank_id = $1
-          AND LOWER(make) = LOWER($2) AND LOWER(model) = LOWER($3)
-          AND tier_name <> $4
-        LIMIT 1
-      `, [parsedBankId, make.trim(), model.trim(), tierName]);
-      if (existingModel.rows.length) {
-        await client.query("ROLLBACK");
-        transactionOpen = false;
-        return res.status(409).json({
-          error: `This model is already assigned to ${existingModel.rows[0].tier_name}`
-        });
-      }
+      const insertedVehicles = [];
+      for (const vehicle of vehicleEntries) {
+        const vehicleModel = vehicle.model.trim();
+        const vehicleVariant = vehicle.variant.trim();
 
-      const existingVariant = await client.query(`
-        SELECT id
-        FROM bank_vehicle_tiers
-        WHERE bank_id = $1
-          AND LOWER(make) = LOWER($2) AND LOWER(model) = LOWER($3)
-          AND LOWER(variant) = LOWER($4)
-        LIMIT 1
-      `, [parsedBankId, make.trim(), model.trim(), variant.trim()]);
-      if (existingVariant.rows.length) {
-        await client.query("ROLLBACK");
-        transactionOpen = false;
-        return res.status(409).json({ error: "This vehicle is already assigned to a tier" });
-      }
+        const existingModel = await client.query(`
+          SELECT tier_name
+          FROM bank_vehicle_tiers
+          WHERE bank_id = $1
+            AND LOWER(make) = LOWER($2) AND LOWER(model) = LOWER($3)
+            AND tier_name <> $4
+          LIMIT 1
+        `, [parsedBankId, make.trim(), vehicleModel, tierName]);
+        if (existingModel.rows.length) {
+          await client.query("ROLLBACK");
+          transactionOpen = false;
+          return res.status(409).json({
+            error: `This model is already assigned to ${existingModel.rows[0].tier_name}`
+          });
+        }
 
-      const { rows } = await client.query(`
-        INSERT INTO bank_vehicle_tiers
-          (bank_id, bank_name, tier_name, mfg_year, mfg_month, make, model, variant)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-        RETURNING *
-      `, [
-        parsedBankId, bankResult.rows[0].bank_name, tierName, parsedYear, parsedMonth,
-        make.trim(), model.trim(), variant.trim()
-      ]);
+        const existingVariant = await client.query(`
+          SELECT id
+          FROM bank_vehicle_tiers
+          WHERE bank_id = $1
+            AND LOWER(make) = LOWER($2) AND LOWER(model) = LOWER($3)
+            AND LOWER(variant) = LOWER($4)
+          LIMIT 1
+        `, [parsedBankId, make.trim(), vehicleModel, vehicleVariant]);
+        if (existingVariant.rows.length) {
+          await client.query("ROLLBACK");
+          transactionOpen = false;
+          return res.status(409).json({ error: "This vehicle is already assigned to a tier" });
+        }
+
+        const { rows } = await client.query(`
+          INSERT INTO bank_vehicle_tiers
+            (bank_id, bank_name, tier_name, mfg_year, mfg_month, make, model, variant)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+          RETURNING *
+        `, [
+          parsedBankId, bankResult.rows[0].bank_name, tierName, parsedYear, parsedMonth,
+          make.trim(), vehicleModel, vehicleVariant
+        ]);
+        insertedVehicles.push(rows[0]);
+      }
 
       await client.query("COMMIT");
       transactionOpen = false;
-      res.status(201).json({ success: true, tier: rows[0] });
+      res.status(201).json({
+        success: true,
+        tier: insertedVehicles[0],
+        tiers: insertedVehicles
+      });
     } catch (err) {
       if (transactionOpen) {
         await client.query("ROLLBACK");
@@ -5901,6 +5925,82 @@ app.post("/api/tiers", async (req, res) => {
   } catch (err) {
     console.error("POST /api/tiers error:", err);
     res.status(500).json({ error: "Failed to save tier vehicle" });
+  }
+});
+
+app.put("/api/tiers", async (req, res) => {
+  try {
+    const adminId = parseInt(req.headers["x-admin-id"], 10);
+    if (!adminId || !(await validateUserRole(adminId, "admin"))) {
+      return res.status(403).json({ error: "Admin access only" });
+    }
+
+    const bankId = Number(req.body.bankId);
+    const { tierName } = req.body;
+    const validTiers = ["Tier 1", "Tier 2", "Tier 3", "Tier 4", "Stopped Models"];
+    const updates = [];
+    const values = [bankId, tierName];
+
+    if (!Number.isInteger(bankId) || bankId <= 0 || !validTiers.includes(tierName)) {
+      return res.status(400).json({ error: "Valid bank and tier are required" });
+    }
+    if (req.body.ltv !== undefined && req.body.ltv !== "") {
+      const ltv = Number(req.body.ltv);
+      if (!Number.isFinite(ltv) || ltv < 0 || ltv > 100) {
+        return res.status(400).json({ error: "LTV must be between 0 and 100%" });
+      }
+      values.push(ltv);
+      updates.push(`ltv_amount = $${values.length}`);
+    }
+    if (req.body.tenure !== undefined && req.body.tenure !== "") {
+      const tenure = Number(req.body.tenure);
+      if (!Number.isInteger(tenure) || tenure <= 0) {
+        return res.status(400).json({ error: "Tenure must be a positive whole number" });
+      }
+      values.push(tenure);
+      updates.push(`tenure = $${values.length}`);
+    }
+    if (!updates.length) {
+      return res.status(400).json({ error: "Enter an LTV amount or tenure to apply" });
+    }
+
+    const result = await pool.query(
+      `UPDATE bank_vehicle_tiers SET ${updates.join(", ")} WHERE bank_id = $1 AND tier_name = $2`,
+      values
+    );
+    res.json({ success: true, updated: result.rowCount });
+  } catch (err) {
+    console.error("PUT /api/tiers error:", err);
+    res.status(500).json({ error: "Failed to apply values to tier vehicles" });
+  }
+});
+
+app.put("/api/tiers/:id", async (req, res) => {
+  try {
+    const adminId = parseInt(req.headers["x-admin-id"], 10);
+    if (!adminId || !(await validateUserRole(adminId, "admin"))) {
+      return res.status(403).json({ error: "Admin access only" });
+    }
+
+    const id = Number(req.params.id);
+    const bankId = Number(req.body.bankId);
+    const { ltv, tenure } = req.body;
+    const validLtv = ltv === null || (typeof ltv === "number" && Number.isFinite(ltv) && ltv >= 0 && ltv <= 100);
+    const validTenure = tenure === null || (Number.isInteger(tenure) && tenure > 0);
+    if (!Number.isInteger(id) || id <= 0 || !Number.isInteger(bankId) || bankId <= 0 ||
+        !validLtv || !validTenure) {
+      return res.status(400).json({ error: "Enter an LTV from 0 to 100% and positive whole-number tenure" });
+    }
+
+    const result = await pool.query(
+      "UPDATE bank_vehicle_tiers SET ltv_amount = $1, tenure = $2 WHERE id = $3 AND bank_id = $4",
+      [ltv, tenure, id, bankId]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: "Tier vehicle not found" });
+    res.json({ success: true });
+  } catch (err) {
+    console.error("PUT /api/tiers/:id error:", err);
+    res.status(500).json({ error: "Failed to update tier vehicle values" });
   }
 });
 

@@ -169,6 +169,14 @@ async function renderPolicyForm(productType) {
               <input type="checkbox" />
               <span>Guarantor</span>
             </div>
+            <div class="pm-multiselect-option" data-value="Rental">
+              <input type="checkbox" />
+              <span>Rental</span>
+            </div>
+            <div class="pm-multiselect-option" data-value="No Need">
+              <input type="checkbox" />
+              <span>No Need</span>
+            </div>
           </div>
         </div>
       </div>
@@ -181,6 +189,7 @@ async function renderPolicyForm(productType) {
           <option value="Self-Employed">Self-Employed</option>
           <option value="Salaried">Salaried</option>
           <option value="NIP">NIP</option>
+          <option value="Pension">Pension</option>
         </select>
       </div>
       <div class="pm-income-extra-item" id="extra-Agri">
@@ -248,9 +257,45 @@ async function renderPolicyForm(productType) {
         <label>11. LTV (%) <span class="req">*</span></label>
         <input type="number" id="fLTV" placeholder="e.g. 80" min="0" max="100" step="0.01" />
       </div>
-      <div class="pm-field">
-        <label>12. CIBIL Score <span class="req">*</span></label>
-        <input type="number" id="fCibil" placeholder="e.g. 700" min="300" max="900" />
+      <div class="pm-cibil-section">
+        <div class="pm-cibil-header">
+          <h3>CIBIL DETAILS</h3>
+          <button type="button" class="pm-cibil-toggle" id="pmCibilToggle" aria-expanded="false" aria-controls="pmCibilDetails">+</button>
+        </div>
+        <div class="pm-cibil-details" id="pmCibilDetails" hidden>
+          <div class="pm-field">
+            <label for="fCibil">CIBIL SCORE <span class="req">*</span></label>
+            <input type="number" id="fCibil" placeholder="Enter CIBIL score" min="300" max="900" step="1" required />
+          </div>
+          <div class="pm-field">
+            <label for="fRecent3MonthsBounces">RECENT 3 MONTHS BOUNCES</label>
+            <select id="fRecent3MonthsBounces" class="pm-bounce-count"><option value="">Select</option></select>
+          </div>
+          <div class="pm-field">
+            <label for="fRecent6MonthsBounces">RECENT 6 MONTHS BOUNCES</label>
+            <select id="fRecent6MonthsBounces" class="pm-bounce-count"><option value="">Select</option></select>
+          </div>
+          <div class="pm-field">
+            <label for="fRecent12MonthsBounces">RECENT 12 MONTHS BOUNCES</label>
+            <select id="fRecent12MonthsBounces" class="pm-bounce-count"><option value="">Select</option></select>
+          </div>
+          <div class="pm-field">
+            <label for="fWrittenOff">WRITTEN OFF</label>
+            <select id="fWrittenOff">
+              <option value="">Select</option>
+              <option value="Yes">Yes</option>
+              <option value="No">No</option>
+            </select>
+          </div>
+          <div class="pm-field">
+            <label for="fOd">OD</label>
+            <select id="fOd">
+              <option value="">Select</option>
+              <option value="Yes">Yes</option>
+              <option value="No">No</option>
+            </select>
+          </div>
+        </div>
       </div>
 
       <!-- ====== CUSTOM FIELDS SECTION ====== -->
@@ -313,6 +358,23 @@ async function renderPolicyForm(productType) {
       </div>
     </div>
   `;
+
+  formArea.querySelectorAll(".pm-bounce-count").forEach(select => {
+    for (let count = 0; count <= 99; count++) {
+      const option = document.createElement("option");
+      option.value = String(count);
+      option.textContent = String(count);
+      select.appendChild(option);
+    }
+  });
+
+  const cibilToggle = document.getElementById("pmCibilToggle");
+  const cibilDetails = document.getElementById("pmCibilDetails");
+  cibilToggle.addEventListener("click", () => {
+    cibilDetails.hidden = !cibilDetails.hidden;
+    cibilToggle.setAttribute("aria-expanded", String(!cibilDetails.hidden));
+    cibilToggle.textContent = cibilDetails.hidden ? "+" : "−";
+  });
 
   // Income Profile sub-field toggle
   document.getElementById("fIncomeProfile").addEventListener("change", function () {
@@ -499,6 +561,14 @@ async function savePolicy(productType) {
   const abb        = v("fABB");
   const ltv        = v("fLTV");
   const cibil      = v("fCibil");
+  const cibilDetails = {
+    score: Number(cibil),
+    recent3MonthsBounces: v("fRecent3MonthsBounces"),
+    recent6MonthsBounces: v("fRecent6MonthsBounces"),
+    recent12MonthsBounces: v("fRecent12MonthsBounces"),
+    writtenOff: v("fWrittenOff"),
+    od: v("fOd")
+  };
 
   const incomeProfileType = v("fIncomeProfile");
   const incomeProfiles = [];
@@ -543,14 +613,15 @@ async function savePolicy(productType) {
   if (abb === "" || !Number.isFinite(Number(abb)) || Number(abb) < 0 || Number(abb) > 100)
                                                return showToast("❌ ABB must be between 0 and 100%");
   if (!ltv)                                   return showToast("❌ LTV is required");
-  if (!cibil)                                 return showToast("❌ CIBIL Score is required");
+  if (!cibil || !Number.isFinite(Number(cibil)) || Number(cibil) < 300 || Number(cibil) > 900)
+                                               return showToast("❌ CIBIL Score must be between 300 and 900");
 
   const payload = {
     bankId: selectedBankId, bankName: selectedBankName, productType,
     schemeName, loanAmt: Number(loanAmt), tenure: Number(tenure), ohp,
     incomeProfiles, panAadhar,
     minAge: Number(minAge), maxAge: Number(maxAge),
-    applicant, abb: Number(abb), ltv: Number(ltv), cibil: Number(cibil),
+    applicant, abb: Number(abb), ltv: Number(ltv), cibil: Number(cibil), cibilDetails,
     customFieldValues
   };
 
@@ -658,6 +729,19 @@ function renderSavedPolicies(policies) {
       ? p.income_profiles.map(ip => ip.type).join(", ")
       : (p.income_profiles || "—");
 
+    const cibilDetails = p.cibil_details && typeof p.cibil_details === "object"
+      ? p.cibil_details
+      : {};
+    const cibilRows = [
+      ["Recent 3 Months Bounces", cibilDetails.recent3MonthsBounces],
+      ["Recent 6 Months Bounces", cibilDetails.recent6MonthsBounces],
+      ["Recent 12 Months Bounces", cibilDetails.recent12MonthsBounces],
+      ["Written Off", cibilDetails.writtenOff],
+      ["OD", cibilDetails.od]
+    ].filter(([, value]) => value !== null && value !== undefined && String(value) !== "")
+      .map(([label, value]) => `<span>${label}</span><span class="dv">${esc(value)}</span>`)
+      .join("");
+
     // Custom fields display
     let customRows = "";
     if (p.custom_field_values && typeof p.custom_field_values === "object") {
@@ -683,7 +767,8 @@ function renderSavedPolicies(policies) {
           <span>Tenure</span><span class="dv">${esc(p.tenure)} months</span>
           <span>OHP</span><span class="dv">${esc(p.ohp)}</span>
           <span>Income</span><span class="dv">${esc(incomeStr)}</span>
-          <span>CIBIL</span><span class="dv">${esc(p.cibil)}</span>
+          <span>CIBIL Score</span><span class="dv">${esc(p.cibil)}</span>
+          ${cibilRows}
           <span>LTV</span><span class="dv">${esc(p.ltv)}%</span>
           <span>Age</span><span class="dv">${esc(p.min_age)}–${esc(p.max_age)} yrs</span>
           <span>ABB (%)</span><span class="dv">${Number.isFinite(Number(p.abb)) && Number(p.abb) >= 0 && Number(p.abb) <= 100
@@ -892,6 +977,19 @@ async function startEditPolicy(id) {
   document.getElementById("fABB").value = policy.abb != null ? policy.abb : "";
   document.getElementById("fLTV").value = policy.ltv || "";
   document.getElementById("fCibil").value = policy.cibil || "";
+  const cibilDetails = policy.cibil_details && typeof policy.cibil_details === "object"
+    ? policy.cibil_details
+    : {};
+  document.getElementById("fRecent3MonthsBounces").value = cibilDetails.recent3MonthsBounces || "";
+  document.getElementById("fRecent6MonthsBounces").value = cibilDetails.recent6MonthsBounces || "";
+  document.getElementById("fRecent12MonthsBounces").value = cibilDetails.recent12MonthsBounces || "";
+  document.getElementById("fWrittenOff").value = cibilDetails.writtenOff || "";
+  document.getElementById("fOd").value = cibilDetails.od || "";
+  const cibilDetailsPanel = document.getElementById("pmCibilDetails");
+  const cibilToggle = document.getElementById("pmCibilToggle");
+  cibilDetailsPanel.hidden = false;
+  cibilToggle.setAttribute("aria-expanded", "true");
+  cibilToggle.textContent = "−";
 
   // Income profile:
   const ip = Array.isArray(policy.income_profiles) && policy.income_profiles[0];

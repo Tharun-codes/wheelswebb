@@ -2140,14 +2140,27 @@ document.addEventListener('DOMContentLoaded', function () {
             reasons.push(`❌ Product type mismatch: "${policy.product_type}"`);
           }
 
-          // O.S. Number vs OHP limit: OHP = "1,2,3" or "Upto 3" etc — try numeric parse
-          const policyOhp = (policy.ohp || "").replace(/[^0-9]/g, "");
-          const policyOhpNum = policyOhp ? parseInt(policyOhp) : 99;
-          if (osNoNum === 0 || policyOhpNum === 0 || osNoNum <= policyOhpNum) {
-            scores.osNo = WEIGHTS.osNo;
+          // Use the explicit policy owner-count limit; fall back to legacy OHP limits.
+          const policyOsNo = String(policy.os_no || "").trim();
+          if (policyOsNo) {
+            const policyOsNoNum = policyOsNo.toLowerCase() === "none"
+              ? 0
+              : parseInt(policyOsNo, 10);
+            if (osNoRaw === "" || osNoNum <= policyOsNoNum) {
+              scores.osNo = WEIGHTS.osNo;
+            } else {
+              scores.osNo = 0;
+              reasons.push(`❌ O.S. No ${osNoRaw} exceeds policy limit ${policyOsNo}`);
+            }
           } else {
-            scores.osNo = 0;
-            reasons.push(`❌ O.S. No ${osNoNum} exceeds policy OHP ${policy.ohp}`);
+            const policyOhp = (policy.ohp || "").replace(/[^0-9]/g, "");
+            const policyOhpNum = policyOhp ? parseInt(policyOhp) : 99;
+            if (osNoNum === 0 || policyOhpNum === 0 || osNoNum <= policyOhpNum) {
+              scores.osNo = WEIGHTS.osNo;
+            } else {
+              scores.osNo = 0;
+              reasons.push(`❌ O.S. No ${osNoNum} exceeds policy OHP ${policy.ohp}`);
+            }
           }
 
           const totalScore = Math.round(Object.values(scores).reduce((a, b) => a + b, 0));

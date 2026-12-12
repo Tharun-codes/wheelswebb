@@ -181,7 +181,20 @@ async function renderPolicyForm(productType) {
         </div>
       </div>
       <div class="pm-field">
-        <label>5. Income Profile <span class="req">*</span></label>
+        <label>5. O. S NO <span class="req">*</span></label>
+        <select id="fOsNo">
+          <option value="">-- Select O. S NO --</option>
+          <option value="None">None</option>
+          <option value="1">1</option>
+          <option value="2">2</option>
+          <option value="3">3</option>
+          <option value="4">4</option>
+          <option value="5">5</option>
+          <option value="6+">6+</option>
+        </select>
+      </div>
+      <div class="pm-field">
+        <label>6. Income Profile <span class="req">*</span></label>
         <select id="fIncomeProfile">
           <option value="">-- Select Income Profile --</option>
           <option value="Agri">Agri</option>
@@ -201,11 +214,17 @@ async function renderPolicyForm(productType) {
         <input type="text" id="fItrIncome" placeholder="Enter ITR Income" />
       </div>
       <div class="pm-income-extra-item" id="extra-Salaried">
-        <label>💼 Net Salary (Salaried)</label>
-        <input type="text" id="fNetSalary" placeholder="Enter Net Salary" />
+        <label for="fSalaryMethod">💼 Salary Method <span class="req">*</span></label>
+        <p class="pm-income-extra-hint" id="salaryMethodHint">Choose how the lender assesses salaried income.</p>
+        <select id="fSalaryMethod" aria-describedby="salaryMethodHint" disabled>
+          <option value="">-- Select Salary Method --</option>
+          <option value="Cash Salary">Cash Salary</option>
+          <option value="Account Salary">Account Salary</option>
+          <option value="FOIR">FOIR (Fixed Obligation to Income Ratio)</option>
+        </select>
       </div>
       <div class="pm-field">
-        <label>6. Pan Aadhaar Linked <span class="req">*</span></label>
+        <label>7. Pan Aadhaar Linked <span class="req">*</span></label>
         <select id="fPanAadhar">
           <option value="">-- Select --</option>
           <option value="Yes">Yes</option>
@@ -213,15 +232,15 @@ async function renderPolicyForm(productType) {
         </select>
       </div>
       <div class="pm-field">
-        <label>7. Minimum Age <span class="req">*</span></label>
+        <label>8. Minimum Age <span class="req">*</span></label>
         <input type="number" id="fMinAge" placeholder="e.g. 21" min="18" max="100" />
       </div>
       <div class="pm-field">
-        <label>8. Maximum Age <span class="req">*</span></label>
+        <label>9. Maximum Age <span class="req">*</span></label>
         <input type="number" id="fMaxAge" placeholder="e.g. 65" min="18" max="100" />
       </div>
       <div class="pm-field">
-        <label>9. Applicant Type <span class="req">*</span></label>
+        <label>10. Applicant Type <span class="req">*</span></label>
         <input type="hidden" id="fApplicant" />
         <div class="pm-multiselect-container" id="fApplicant-container">
           <div class="pm-multiselect-selected">
@@ -250,11 +269,11 @@ async function renderPolicyForm(productType) {
         </div>
       </div>
       <div class="pm-field">
-        <label>10. ABB (%) <span class="req">*</span></label>
+        <label>11. ABB (%) <span class="req">*</span></label>
         <input type="number" id="fABB" placeholder="e.g. 25" min="0" max="100" step="0.01" required />
       </div>
       <div class="pm-field">
-        <label>11. LTV (%) <span class="req">*</span></label>
+        <label>12. LTV (%) <span class="req">*</span></label>
         <input type="number" id="fLTV" placeholder="e.g. 80" min="0" max="100" step="0.01" />
       </div>
       <div class="pm-cibil-section">
@@ -377,12 +396,16 @@ async function renderPolicyForm(productType) {
   });
 
   // Income Profile sub-field toggle
+  const salaryMethodSelect = document.getElementById("fSalaryMethod");
   document.getElementById("fIncomeProfile").addEventListener("change", function () {
     const val = this.value;
     ["Agri", "ITR", "Salaried"].forEach(p => {
       const el = document.getElementById(`extra-${p}`);
       if (el) el.classList.toggle("show", val === p);
     });
+    const isSalaried = val === "Salaried";
+    salaryMethodSelect.disabled = !isSalaried;
+    salaryMethodSelect.required = isSalaried;
   });
 
   // Add Field button
@@ -554,6 +577,7 @@ async function savePolicy(productType) {
   const loanAmt    = v("fLoanAmt");
   const tenure     = v("fTenure");
   const ohp        = v("fOHP");
+  const osNo       = v("fOsNo");
   const panAadhar  = v("fPanAadhar");
   const minAge     = v("fMinAge");
   const maxAge     = v("fMaxAge");
@@ -576,7 +600,7 @@ async function savePolicy(productType) {
     const entry = { type: incomeProfileType };
     if (incomeProfileType === "Agri")     entry.acre      = v("fAcre");
     if (incomeProfileType === "ITR")      entry.itrIncome = v("fItrIncome");
-    if (incomeProfileType === "Salaried") entry.netSalary = v("fNetSalary");
+    if (incomeProfileType === "Salaried") entry.salaryMethod = v("fSalaryMethod");
     incomeProfiles.push(entry);
   }
 
@@ -601,10 +625,15 @@ async function savePolicy(productType) {
   if (!loanAmt || isNaN(Number(loanAmt)))     return showToast("❌ Loan Amount is required");
   if (!tenure  || isNaN(Number(tenure)))      return showToast("❌ Tenure is required");
   if (!ohp)                                   return showToast("❌ Please select OHP");
+  if (!osNo)                                  return showToast("❌ Please select O. S NO");
   if (!incomeProfileType)                     return showToast("❌ Please select an Income Profile");
   if (incomeProfileType === "Agri"     && !v("fAcre"))      return showToast("❌ ACRE value is required");
   if (incomeProfileType === "ITR"      && !v("fItrIncome")) return showToast("❌ ITR Income is required");
-  if (incomeProfileType === "Salaried" && !v("fNetSalary")) return showToast("❌ Net Salary is required");
+  if (incomeProfileType === "Salaried" && !v("fSalaryMethod")) {
+    showToast("❌ Please select a Salary Method");
+    document.getElementById("fSalaryMethod").focus();
+    return;
+  }
   if (!panAadhar)                             return showToast("❌ Pan Aadhaar Linked is required");
   if (!minAge)                                return showToast("❌ Minimum Age is required");
   if (!maxAge)                                return showToast("❌ Maximum Age is required");
@@ -618,7 +647,7 @@ async function savePolicy(productType) {
 
   const payload = {
     bankId: selectedBankId, bankName: selectedBankName, productType,
-    schemeName, loanAmt: Number(loanAmt), tenure: Number(tenure), ohp,
+    schemeName, loanAmt: Number(loanAmt), tenure: Number(tenure), ohp, osNo,
     incomeProfiles, panAadhar,
     minAge: Number(minAge), maxAge: Number(maxAge),
     applicant, abb: Number(abb), ltv: Number(ltv), cibil: Number(cibil), cibilDetails,
@@ -726,7 +755,9 @@ function renderSavedPolicies(policies) {
 
   const cards = matchingPolicies.map(p => {
     const incomeStr = Array.isArray(p.income_profiles)
-      ? p.income_profiles.map(ip => ip.type).join(", ")
+      ? p.income_profiles.map(ip => ip.type === "Salaried" && ip.salaryMethod
+        ? `${ip.type} (${ip.salaryMethod})`
+        : ip.type).join(", ")
       : (p.income_profiles || "—");
 
     const cibilDetails = p.cibil_details && typeof p.cibil_details === "object"
@@ -766,6 +797,7 @@ function renderSavedPolicies(policies) {
           <span>Max Loan</span><span class="dv">₹${Number(p.loan_amt || 0).toLocaleString("en-IN")}</span>
           <span>Tenure</span><span class="dv">${esc(p.tenure)} months</span>
           <span>OHP</span><span class="dv">${esc(p.ohp)}</span>
+          <span>O. S NO</span><span class="dv">${esc(p.os_no)}</span>
           <span>Income</span><span class="dv">${esc(incomeStr)}</span>
           <span>CIBIL Score</span><span class="dv">${esc(p.cibil)}</span>
           ${cibilRows}
@@ -961,6 +993,7 @@ async function startEditPolicy(id) {
   document.getElementById("fSchemeName").value = policy.scheme_name || "";
   document.getElementById("fLoanAmt").value = policy.loan_amt || "";
   document.getElementById("fTenure").value = policy.tenure || "";
+  document.getElementById("fOsNo").value = policy.os_no || "";
   
   // OHP multi-select:
   document.getElementById("fOHP").value = policy.ohp || "";
@@ -1001,7 +1034,7 @@ async function startEditPolicy(id) {
 
     if (ip.type === "Agri") document.getElementById("fAcre").value = ip.acre || "";
     if (ip.type === "ITR") document.getElementById("fItrIncome").value = ip.itrIncome || "";
-    if (ip.type === "Salaried") document.getElementById("fNetSalary").value = ip.netSalary || "";
+    if (ip.type === "Salaried") document.getElementById("fSalaryMethod").value = ip.salaryMethod || "";
   }
 
   // Pre-fill custom fields

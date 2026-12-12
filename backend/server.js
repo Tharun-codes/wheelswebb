@@ -5730,6 +5730,7 @@ app.get("/api/ibb/price", async (req, res) => {
         loan_amt NUMERIC NOT NULL,
         tenure INTEGER NOT NULL,
         ohp TEXT NOT NULL,
+        os_no TEXT NOT NULL DEFAULT '',
         income_profiles JSONB NOT NULL DEFAULT '[]',
         pan_aadhar TEXT NOT NULL,
         min_age INTEGER NOT NULL,
@@ -5742,6 +5743,9 @@ app.get("/api/ibb/price", async (req, res) => {
         custom_field_values JSONB NOT NULL DEFAULT '{}',
         created_at TIMESTAMP DEFAULT NOW()
       )
+    `);
+    await pool.query(`
+      ALTER TABLE loan_policies ADD COLUMN IF NOT EXISTS os_no TEXT NOT NULL DEFAULT ''
     `);
     await pool.query(`
       ALTER TABLE loan_policies ADD COLUMN IF NOT EXISTS cibil_details JSONB NOT NULL DEFAULT '{}'
@@ -6053,7 +6057,7 @@ app.post("/api/policies", async (req, res) => {
   try {
     const {
       bankId, bankName, productType, schemeName, loanAmt,
-      tenure, ohp, incomeProfiles, panAadhar,
+      tenure, ohp, osNo, incomeProfiles, panAadhar,
       minAge, maxAge, applicant, abb, ltv, cibil,
       cibilDetails, customFieldValues
     } = req.body;
@@ -6074,14 +6078,14 @@ app.post("/api/policies", async (req, res) => {
 
     const { rows } = await pool.query(`
       INSERT INTO loan_policies
-        (bank_id, bank_name, product_type, scheme_name, loan_amt, tenure, ohp,
+        (bank_id, bank_name, product_type, scheme_name, loan_amt, tenure, ohp, os_no,
          income_profiles, pan_aadhar, min_age, max_age, applicant, abb, ltv, cibil,
          cibil_details, custom_field_values)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
       RETURNING *
     `, [
       bankId, bankName, productType, schemeName, loanAmt,
-      tenure, ohp, JSON.stringify(incomeProfiles || []),
+      tenure, ohp, osNo || "", JSON.stringify(incomeProfiles || []),
       panAadhar, minAge, maxAge, applicant, Number(abb), ltv, cibil,
       JSON.stringify(cibilDetails || {}),
       JSON.stringify(customFieldValues || {})
@@ -6125,7 +6129,7 @@ app.put("/api/policies/:id", async (req, res) => {
   try {
     const { id } = req.params;
     const {
-      schemeName, loanAmt, tenure, ohp, incomeProfiles, panAadhar,
+      schemeName, loanAmt, tenure, ohp, osNo, incomeProfiles, panAadhar,
       minAge, maxAge, applicant, abb, ltv, cibil,
       cibilDetails, customFieldValues
     } = req.body;
@@ -6147,14 +6151,14 @@ app.put("/api/policies/:id", async (req, res) => {
     const { rowCount, rows } = await pool.query(`
       UPDATE loan_policies
       SET scheme_name = $1, loan_amt = $2, tenure = $3, ohp = $4,
-          income_profiles = $5, pan_aadhar = $6, min_age = $7, max_age = $8,
-          applicant = $9, abb = $10, ltv = $11, cibil = $12,
-          cibil_details = $13, custom_field_values = $14
-      WHERE id = $15
+          os_no = $5, income_profiles = $6, pan_aadhar = $7, min_age = $8, max_age = $9,
+          applicant = $10, abb = $11, ltv = $12, cibil = $13,
+          cibil_details = $14, custom_field_values = $15
+      WHERE id = $16
       RETURNING *
     `, [
       schemeName, loanAmt, tenure, ohp,
-      JSON.stringify(incomeProfiles || []), panAadhar, minAge, maxAge,
+      osNo || "", JSON.stringify(incomeProfiles || []), panAadhar, minAge, maxAge,
       applicant, Number(abb), ltv, cibil,
       JSON.stringify(cibilDetails || {}),
       JSON.stringify(customFieldValues || {}),

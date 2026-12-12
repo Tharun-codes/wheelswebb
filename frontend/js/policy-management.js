@@ -13,6 +13,8 @@ let selectedBankName = "";
 let currentProductType = "";
 let customFieldDefs = []; // field definitions for current bank+product
 let loadedPolicies = [];
+let policiesLoading = false;
+let policyLoadError = false;
 let editingPolicyId = null;
 
 // ---- Toast ----
@@ -70,6 +72,7 @@ function renderBankList(filter = "") {
       selectedBankId = parseInt(li.dataset.id);
       selectedBankName = li.dataset.name;
       currentProductType = "";
+      loadedPolicies = [];
       customFieldDefs = [];
       renderBankList(document.getElementById("pmBankSearch").value);
       renderRightPanel();
@@ -110,6 +113,7 @@ function onProductTypeChange(e) {
   currentProductType = type;
   editingPolicyId = null;
   const formArea = document.getElementById("pmFormArea");
+  renderSavedPolicies(loadedPolicies);
   if (!type) { formArea.innerHTML = ""; return; }
   renderPolicyForm(type);
 }
@@ -217,28 +221,28 @@ async function renderPolicyForm(productType) {
             <span class="pm-multiselect-arrow">▼</span>
           </div>
           <div class="pm-multiselect-dropdown">
-            <div class="pm-multiselect-option" data-value="Single Lady">
+            <div class="pm-multiselect-option" data-value="Female">
               <input type="checkbox" />
-              <span>Single Lady</span>
+              <span>Female</span>
             </div>
-            <div class="pm-multiselect-option" data-value="Single Gents">
+            <div class="pm-multiselect-option" data-value="Male">
               <input type="checkbox" />
-              <span>Single Gents</span>
+              <span>Male</span>
             </div>
-            <div class="pm-multiselect-option" data-value="With Co-Applicant">
+            <div class="pm-multiselect-option" data-value="Co-Applicant">
               <input type="checkbox" />
-              <span>With Co-Applicant</span>
+              <span>Co-Applicant</span>
             </div>
-            <div class="pm-multiselect-option" data-value="With Guarantor">
+            <div class="pm-multiselect-option" data-value="Guarantor">
               <input type="checkbox" />
-              <span>With Guarantor</span>
+              <span>Guarantor</span>
             </div>
           </div>
         </div>
       </div>
       <div class="pm-field">
-        <label>10. ABB (digits) <span class="req">*</span></label>
-        <input type="number" id="fABB" placeholder="e.g. 10000" min="0" />
+        <label>10. ABB (%) <span class="req">*</span></label>
+        <input type="number" id="fABB" placeholder="e.g. 25" min="0" max="100" step="0.01" required />
       </div>
       <div class="pm-field">
         <label>11. LTV (%) <span class="req">*</span></label>
@@ -536,7 +540,8 @@ async function savePolicy(productType) {
   if (!maxAge)                                return showToast("❌ Maximum Age is required");
   if (Number(minAge) >= Number(maxAge))       return showToast("❌ Max Age must be greater than Min Age");
   if (!applicant)                             return showToast("❌ Please select Applicant Type");
-  if (!abb)                                   return showToast("❌ ABB is required");
+  if (abb === "" || !Number.isFinite(Number(abb)) || Number(abb) < 0 || Number(abb) > 100)
+                                               return showToast("❌ ABB must be between 0 and 100%");
   if (!ltv)                                   return showToast("❌ LTV is required");
   if (!cibil)                                 return showToast("❌ CIBIL Score is required");
 
@@ -585,18 +590,31 @@ async function savePolicy(productType) {
 async function loadSavedPolicies() {
   const section = document.getElementById("pmSavedSection");
   if (!section) return;
-  section.innerHTML = `<div class="pm-loading"><div class="spinner"></div> Loading policies...</div>`;
+  const bankId = selectedBankId;
+  policiesLoading = true;
+  policyLoadError = false;
+  if (currentProductType) {
+    renderSavedPolicies(loadedPolicies);
+  } else {
+    section.innerHTML = "";
+  }
 
   try {
-    const res = await fetch(`/api/policies?bankId=${selectedBankId}`, {
+    const res = await fetch(`/api/policies?bankId=${bankId}`, {
       headers: { "x-admin-id": user.id }
     });
     if (!res.ok) throw new Error("Failed");
     const policies = await res.json();
+    if (bankId !== selectedBankId) return;
+    policiesLoading = false;
     loadedPolicies = policies;
     renderSavedPolicies(policies);
   } catch {
-    section.innerHTML = `<div style="color:var(--error);font-size:13px;padding:12px;">Failed to load policies</div>`;
+    if (bankId === selectedBankId) {
+      policiesLoading = false;
+      policyLoadError = true;
+      renderSavedPolicies(loadedPolicies);
+    }
   }
 }
 
@@ -605,7 +623,23 @@ function renderSavedPolicies(policies) {
   const section = document.getElementById("pmSavedSection");
   if (!section) return;
 
-  if (policies.length === 0) {
+  if (!currentProductType) {
+    section.innerHTML = "";
+    return;
+  }
+
+  if (policiesLoading) {
+    section.innerHTML = `<div class="pm-loading"><div class="spinner"></div> Loading policies...</div>`;
+    return;
+  }
+
+  if (policyLoadError) {
+    section.innerHTML = `<div style="color:var(--error);font-size:13px;padding:12px;">Failed to load policies</div>`;
+    return;
+  }
+
+  const matchingPolicies = policies.filter(p => p.product_type === currentProductType);
+  if (matchingPolicies.length === 0) {
     section.innerHTML = `
       <div class="pm-saved-section">
         <div class="pm-saved-header">
@@ -613,13 +647,13 @@ function renderSavedPolicies(policies) {
           <span class="pm-saved-count">0</span>
         </div>
         <div style="color:var(--muted);font-size:13px;padding:16px;text-align:center;border:1px dashed var(--border);border-radius:10px;">
-          No policies created yet for this bank
+          No policies created yet for this product type
         </div>
       </div>`;
     return;
   }
 
-  const cards = policies.map(p => {
+  const cards = matchingPolicies.map(p => {
     const incomeStr = Array.isArray(p.income_profiles)
       ? p.income_profiles.map(ip => ip.type).join(", ")
       : (p.income_profiles || "—");
@@ -652,7 +686,9 @@ function renderSavedPolicies(policies) {
           <span>CIBIL</span><span class="dv">${esc(p.cibil)}</span>
           <span>LTV</span><span class="dv">${esc(p.ltv)}%</span>
           <span>Age</span><span class="dv">${esc(p.min_age)}–${esc(p.max_age)} yrs</span>
-          <span>ABB</span><span class="dv">${Number(p.abb || 0).toLocaleString("en-IN")}</span>
+          <span>ABB (%)</span><span class="dv">${Number.isFinite(Number(p.abb)) && Number(p.abb) >= 0 && Number(p.abb) <= 100
+            ? `${Number(p.abb).toLocaleString("en-IN", { maximumFractionDigits: 2 })}%`
+            : "Update required"}</span>
           <span>Applicant</span><span class="dv">${esc(p.applicant)}</span>
           <span>PAN-Aadhar</span><span class="dv">${esc(p.pan_aadhar)}</span>
           ${customRows}
@@ -668,7 +704,7 @@ function renderSavedPolicies(policies) {
     <div class="pm-saved-section">
       <div class="pm-saved-header">
         <span class="pm-saved-title">Saved Policies</span>
-        <span class="pm-saved-count">${policies.length}</span>
+        <span class="pm-saved-count">${matchingPolicies.length}</span>
       </div>
       <div class="pm-policy-cards">${cards}</div>
     </div>`;
@@ -712,6 +748,11 @@ function setupMultiSelect(inputId) {
   const options = container.querySelectorAll(".pm-multiselect-option");
   const chipsContainer = container.querySelector(".pm-multiselect-chips");
   const placeholder = container.querySelector(".pm-multiselect-placeholder");
+
+  if (container._setMultiSelectValues) {
+    container._setMultiSelectValues(hiddenInput ? hiddenInput.value : "");
+    return;
+  }
 
   // Initial selected values
   let selectedValues = [];
@@ -767,6 +808,11 @@ function setupMultiSelect(inputId) {
       hiddenInput.value = selectedValues.join(", ");
     }
   }
+
+  container._setMultiSelectValues = (value) => {
+    selectedValues = String(value || "").split(",").map(v => v.trim()).filter(v => v);
+    updateState();
+  };
 
   // Toggle dropdown on select box click
   selectedBox.addEventListener("click", (event) => {
@@ -843,7 +889,7 @@ async function startEditPolicy(id) {
   document.getElementById("fApplicant").value = policy.applicant || "";
   setupMultiSelect("fApplicant");
 
-  document.getElementById("fABB").value = policy.abb || "";
+  document.getElementById("fABB").value = policy.abb != null ? policy.abb : "";
   document.getElementById("fLTV").value = policy.ltv || "";
   document.getElementById("fCibil").value = policy.cibil || "";
 

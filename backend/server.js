@@ -6057,6 +6057,16 @@ app.post("/api/policies", async (req, res) => {
     if (!bankId || !productType || !schemeName) {
       return res.status(400).json({ error: "bankId, productType and schemeName are required" });
     }
+    if (
+      abb === undefined ||
+      abb === null ||
+      String(abb).trim() === "" ||
+      !Number.isFinite(Number(abb)) ||
+      Number(abb) < 0 ||
+      Number(abb) > 100
+    ) {
+      return res.status(400).json({ error: "ABB must be a percentage between 0 and 100" });
+    }
 
     const { rows } = await pool.query(`
       INSERT INTO loan_policies
@@ -6068,7 +6078,7 @@ app.post("/api/policies", async (req, res) => {
     `, [
       bankId, bankName, productType, schemeName, loanAmt,
       tenure, ohp, JSON.stringify(incomeProfiles || []),
-      panAadhar, minAge, maxAge, applicant, abb, ltv, cibil,
+      panAadhar, minAge, maxAge, applicant, Number(abb), ltv, cibil,
       JSON.stringify(customFieldValues || {})
     ]);
 
@@ -6118,6 +6128,16 @@ app.put("/api/policies/:id", async (req, res) => {
     if (!schemeName) {
       return res.status(400).json({ error: "schemeName is required" });
     }
+    if (
+      abb === undefined ||
+      abb === null ||
+      String(abb).trim() === "" ||
+      !Number.isFinite(Number(abb)) ||
+      Number(abb) < 0 ||
+      Number(abb) > 100
+    ) {
+      return res.status(400).json({ error: "ABB must be a percentage between 0 and 100" });
+    }
 
     const { rowCount, rows } = await pool.query(`
       UPDATE loan_policies
@@ -6130,7 +6150,7 @@ app.put("/api/policies/:id", async (req, res) => {
     `, [
       schemeName, loanAmt, tenure, ohp,
       JSON.stringify(incomeProfiles || []), panAadhar, minAge, maxAge,
-      applicant, abb, ltv, cibil,
+      applicant, Number(abb), ltv, cibil,
       JSON.stringify(customFieldValues || {}),
       id
     ]);

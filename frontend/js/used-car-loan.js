@@ -2004,11 +2004,13 @@ document.addEventListener('DOMContentLoaded', function () {
       // --- 1. Gather form data ---
       const loanAmount = parseFloat(document.getElementById("loanAmount")?.value) || 0;
       const loanTenure = parseInt(document.getElementById("loanTenure")?.value) || 0;
+      const btTenure = parseInt(document.getElementById("btTenure")?.value) || 0;
       const cibilScore = parseInt(document.getElementById("cibilScore")?.value) || 0;
-      const monthlyIncome = parseFloat(document.getElementById("monthlyIncome")?.value) || 0;
       const loanNature = (document.getElementById("loanNature")?.value || "").toLowerCase();
       const osNoRaw = (document.getElementById("osNo")?.value || "").trim();
       const osNoNum = osNoRaw === "" || osNoRaw.toLowerCase() === "none" ? 0 : parseInt(osNoRaw) || 0;
+      const vehicleAgeRaw = (document.getElementById("vehicleAge")?.value || "").trim();
+      const vehicleAgeMonths = vehicleAgeRaw ? parseInt(vehicleAgeRaw, 10) : null;
 
       // Age from DOB
       let applicantAge = 0;
@@ -2023,12 +2025,14 @@ document.addEventListener('DOMContentLoaded', function () {
 
       // Product type mapping
       const productTypeMap = {
-        "sale & purchase": "used car loan",
-        "refinance": "used car loan",
-        "bt topup": "used car loan",
-        "refinance hp": "used car loan",
-        "refinance without hp": "used car loan",
-        "int bt": "used car loan"
+        "sale & purchase": "repurchase",
+        "repurchase": "repurchase",
+        "refinance": "refinance",
+        "bt topup": "bt topup",
+        "internal topup": "bt topup",
+        "refinance hp": "refinance",
+        "refinance without hp": "refinance",
+        "int bt": "bt topup"
       };
       const applicantProductType = productTypeMap[loanNature] || "used car loan";
 
@@ -2055,16 +2059,23 @@ document.addEventListener('DOMContentLoaded', function () {
         const WEIGHTS = {
           loanAmt: 20,
           tenure: 15,
+          vehicleAge: 5,
           cibil: 20,
           age: 15,
-          income: 15,
           productType: 10,
           osNo: 5
         };
+        const maxScore = Object.values(WEIGHTS).reduce((total, weight) => total + weight, 0);
 
         const scored = data.policies.map(policy => {
           const scores = {};
           const reasons = [];
+          const isBtTopup = loanNature === "bt topup";
+          const requestedTenure = isBtTopup ? btTenure : loanTenure;
+          const maxTenure = isBtTopup && policy.bt_tenure != null
+            ? Number(policy.bt_tenure)
+            : Number(policy.tenure);
+          const tenureLabel = isBtTopup ? "BT Tenure" : "Tenure";
 
           // Loan Amount: applicant asks for loanAmount, policy allows up to loan_amt
           if (loanAmount > 0 && policy.loan_amt > 0) {
@@ -2079,17 +2090,32 @@ document.addEventListener('DOMContentLoaded', function () {
             scores.loanAmt = WEIGHTS.loanAmt * 0.5; // partial if not filled
           }
 
-          // Tenure: applicant loanTenure in months, policy max tenure
-          if (loanTenure > 0 && policy.tenure > 0) {
-            if (loanTenure <= policy.tenure) {
+          // Compare the BT-specific tenure for top-up policies, otherwise the standard tenure.
+          if (requestedTenure > 0 && maxTenure > 0) {
+            if (requestedTenure <= maxTenure) {
               scores.tenure = WEIGHTS.tenure;
-              reasons.push(`✅ Tenure ${loanTenure}m within ${policy.tenure}m`);
+              reasons.push(`✅ ${tenureLabel} ${requestedTenure}m within ${maxTenure}m`);
             } else {
               scores.tenure = 0;
-              reasons.push(`❌ Tenure ${loanTenure}m exceeds ${policy.tenure}m`);
+              reasons.push(`❌ ${tenureLabel} ${requestedTenure}m exceeds ${maxTenure}m`);
             }
           } else {
             scores.tenure = WEIGHTS.tenure * 0.5;
+          }
+
+          // Vehicle age in months must not exceed the policy limit when one is set.
+          if (policy.vehicle_age_months == null || policy.vehicle_age_months === "") {
+            scores.vehicleAge = WEIGHTS.vehicleAge;
+          } else if (vehicleAgeMonths !== null && Number.isFinite(vehicleAgeMonths)) {
+            if (vehicleAgeMonths <= Number(policy.vehicle_age_months)) {
+              scores.vehicleAge = WEIGHTS.vehicleAge;
+              reasons.push(`✅ Vehicle age ${vehicleAgeMonths} months within ${policy.vehicle_age_months} months`);
+            } else {
+              scores.vehicleAge = 0;
+              reasons.push(`❌ Vehicle age ${vehicleAgeMonths} months exceeds ${policy.vehicle_age_months} months`);
+            }
+          } else {
+            scores.vehicleAge = WEIGHTS.vehicleAge * 0.5;
           }
 
           // CIBIL: applicant score >= policy minimum
@@ -2116,19 +2142,6 @@ document.addEventListener('DOMContentLoaded', function () {
             }
           } else {
             scores.age = WEIGHTS.age * 0.5;
-          }
-
-          // Income (ABB): monthly income vs policy ABB (treated as minimum required)
-          if (monthlyIncome > 0 && policy.abb > 0) {
-            if (monthlyIncome >= policy.abb) {
-              scores.income = WEIGHTS.income;
-              reasons.push(`✅ Income ₹${monthlyIncome.toLocaleString()} ≥ min ₹${policy.abb.toLocaleString()}`);
-            } else {
-              scores.income = 0;
-              reasons.push(`❌ Income ₹${monthlyIncome.toLocaleString()} < min ₹${policy.abb.toLocaleString()}`);
-            }
-          } else {
-            scores.income = WEIGHTS.income * 0.5;
           }
 
           // Product type: broad match
@@ -2163,7 +2176,9 @@ document.addEventListener('DOMContentLoaded', function () {
             }
           }
 
-          const totalScore = Math.round(Object.values(scores).reduce((a, b) => a + b, 0));
+          const totalScore = Math.round(
+            Object.values(scores).reduce((a, b) => a + b, 0) * 100 / maxScore
+          );
 
           return { policy, totalScore, reasons };
         });
@@ -2227,7 +2242,6 @@ document.addEventListener('DOMContentLoaded', function () {
                     ${p.cibil ? `<div style="background:#f8fafc;border-radius:8px;padding:6px 10px;"><div style="font-size:0.68rem;color:#94a3b8;font-weight:600;">MIN CIBIL</div><div style="font-size:0.85rem;font-weight:700;color:#1e293b;">${p.cibil}</div></div>` : ""}
                     ${p.min_age && p.max_age ? `<div style="background:#f8fafc;border-radius:8px;padding:6px 10px;"><div style="font-size:0.68rem;color:#94a3b8;font-weight:600;">AGE RANGE</div><div style="font-size:0.85rem;font-weight:700;color:#1e293b;">${p.min_age}–${p.max_age} yrs</div></div>` : ""}
                     ${p.ltv ? `<div style="background:#f8fafc;border-radius:8px;padding:6px 10px;"><div style="font-size:0.68rem;color:#94a3b8;font-weight:600;">LTV</div><div style="font-size:0.85rem;font-weight:700;color:#1e293b;">${p.ltv}%</div></div>` : ""}
-                    ${p.abb ? `<div style="background:#f8fafc;border-radius:8px;padding:6px 10px;"><div style="font-size:0.68rem;color:#94a3b8;font-weight:600;">MIN INCOME (ABB)</div><div style="font-size:0.85rem;font-weight:700;color:#1e293b;">₹${Number(p.abb).toLocaleString()}</div></div>` : ""}
                     ${p.applicant ? `<div style="background:#f8fafc;border-radius:8px;padding:6px 10px;"><div style="font-size:0.68rem;color:#94a3b8;font-weight:600;">APPLICANT</div><div style="font-size:0.85rem;font-weight:700;color:#1e293b;">${p.applicant}</div></div>` : ""}
                     ${p.ohp ? `<div style="background:#f8fafc;border-radius:8px;padding:6px 10px;"><div style="font-size:0.68rem;color:#94a3b8;font-weight:600;">OHP</div><div style="font-size:0.85rem;font-weight:700;color:#1e293b;">${p.ohp}</div></div>` : ""}
                   </div>
@@ -2801,6 +2815,8 @@ const spouseNameInput = document.getElementById("spouseName");
 const employmentCustomerProfile = document.getElementById("employmentCustomerProfile");
 const proprietorshipInfoField = document.getElementById("proprietorshipInfoField");
 const proprietorshipInfo = document.getElementById("proprietorshipInfo");
+const agriAcreField = document.getElementById("agriAcreField");
+const agriAcreInput = document.getElementById("agriAcre");
 const addAltNoBtn = document.getElementById("addAltNoBtn");
 const extraAltMobileContainer = document.getElementById("extraAltMobileContainer");
 const extraAltMobileInput = document.getElementById("extraAltMobile");
@@ -2898,6 +2914,17 @@ function toggleProprietorshipInfoField() {
   }
 }
 
+function toggleAgriAcreField() {
+  const isAgriculture = employmentCustomerProfile?.value === "Agriculture";
+  if (agriAcreField) {
+    agriAcreField.classList.toggle("hidden", !isAgriculture);
+  }
+  if (agriAcreInput) {
+    agriAcreInput.required = isAgriculture;
+    if (!isAgriculture) agriAcreInput.value = "";
+  }
+}
+
 if (maritalStatus) {
   maritalStatus.addEventListener("change", toggleSpouseField);
   toggleSpouseField();
@@ -2905,7 +2932,9 @@ if (maritalStatus) {
 
 if (employmentCustomerProfile) {
   employmentCustomerProfile.addEventListener("change", toggleProprietorshipInfoField);
+  employmentCustomerProfile.addEventListener("change", toggleAgriAcreField);
   toggleProprietorshipInfoField();
+  toggleAgriAcreField();
 }
 
 if (addAltNoBtn && extraAltMobileContainer && extraAltMobileInput) {
@@ -3256,6 +3285,11 @@ function createAdditionalApplicantBlock(index) {
       </select>
     </div>
 
+    <div id="additionalApplicant${index}AgriAcreField" class="form-field hidden">
+      <label for="additionalApplicant${index}AgriAcre">ACRE (Agri) *</label>
+      <input id="additionalApplicant${index}AgriAcre" type="number" min="0" step="any" />
+    </div>
+
     <div class="form-field">
       <label for="additionalApplicant${index}MonthlyIncome">
         MONTHLY INCOME *
@@ -3358,6 +3392,7 @@ function initializeAdditionalApplicants() {
     initAdditionalApplicantSpouseField(visibleIndex);
     initAdditionalApplicantTypeField(visibleIndex);
     initAdditionalApplicantProprietorshipField(visibleIndex);
+    initAdditionalApplicantAgriAcreField(visibleIndex);
     initAdditionalApplicantAddressCopy(visibleIndex);
 
     // Re-apply validation to dynamically created fields
@@ -3412,6 +3447,7 @@ initializeAdditionalApplicants();
 const copyPermanentCheckbox = document.getElementById("copyPermanentFromCurrent");
 const currentAddressFields = {
   proof: document.getElementById("currentAddressProof"),
+  ohpProof: document.getElementById("currentOhpProof"),
   landmark: document.getElementById("currentLandmark"),
   pincode: document.getElementById("currentPincode"),
   district: document.getElementById("currentDistrict"),
@@ -3419,6 +3455,7 @@ const currentAddressFields = {
 };
 const permanentAddressFields = {
   proof: document.getElementById("permanentAddressProof"),
+  ohpProof: document.getElementById("permanentOhpProof"),
   landmark: document.getElementById("permanentLandmark"),
   pincode: document.getElementById("permanentPincode"),
   district: document.getElementById("permanentDistrict"),
@@ -3429,6 +3466,7 @@ let savedPermanentValues = null;
 
 function copyFromCurrent() {
   permanentAddressFields.proof.value = currentAddressFields.proof.value;
+  permanentAddressFields.ohpProof.value = currentAddressFields.ohpProof.value;
   permanentAddressFields.landmark.value = currentAddressFields.landmark.value;
   permanentAddressFields.pincode.value = currentAddressFields.pincode.value;
   if (permanentAddressFields.district && currentAddressFields.district) {
@@ -3439,6 +3477,7 @@ function copyFromCurrent() {
 
 function clearPermanent() {
   permanentAddressFields.proof.value = "";
+  permanentAddressFields.ohpProof.value = "";
   permanentAddressFields.landmark.value = "";
   permanentAddressFields.pincode.value = "";
   if (permanentAddressFields.district) permanentAddressFields.district.value = "";
@@ -3450,6 +3489,7 @@ if (copyPermanentCheckbox) {
     if (e.target.checked) {
       savedPermanentValues = {
         proof: permanentAddressFields.proof.value,
+        ohpProof: permanentAddressFields.ohpProof.value,
         landmark: permanentAddressFields.landmark.value,
         pincode: permanentAddressFields.pincode.value,
         district: permanentAddressFields.district?.value,
@@ -3459,6 +3499,7 @@ if (copyPermanentCheckbox) {
     } else {
       if (savedPermanentValues) {
         permanentAddressFields.proof.value = savedPermanentValues.proof;
+        permanentAddressFields.ohpProof.value = savedPermanentValues.ohpProof;
         permanentAddressFields.landmark.value = savedPermanentValues.landmark;
         permanentAddressFields.pincode.value = savedPermanentValues.pincode;
         if (permanentAddressFields.district) permanentAddressFields.district.value = savedPermanentValues.district || "";
@@ -4098,6 +4139,7 @@ if (loanId) {
         if (el) el.value = data[key];
       });
 
+      employmentCustomerProfile?.dispatchEvent(new Event("change"));
       toggleBtFields();
 
       if (data.mfgYear && data.mfgMonth) {
@@ -4214,6 +4256,7 @@ if (loanId) {
           initAdditionalApplicantSpouseField(visibleIndex);
           initAdditionalApplicantTypeField(visibleIndex);
           initAdditionalApplicantProprietorshipField(visibleIndex);
+          initAdditionalApplicantAgriAcreField(visibleIndex);
           initAdditionalApplicantAddressCopy(visibleIndex);
 
 
@@ -4488,6 +4531,24 @@ function initAdditionalApplicantProprietorshipField(index) {
 
   employmentProfileSelect.addEventListener("change", toggleProprietorshipInfoField);
   toggleProprietorshipInfoField();
+}
+
+function initAdditionalApplicantAgriAcreField(index) {
+  const employmentProfileSelect = document.getElementById(`additionalApplicant${index}EmploymentProfile`);
+  const agriAcreField = document.getElementById(`additionalApplicant${index}AgriAcreField`);
+  const agriAcreInput = document.getElementById(`additionalApplicant${index}AgriAcre`);
+
+  if (!employmentProfileSelect || !agriAcreField || !agriAcreInput) return;
+
+  function toggleAgriAcreField() {
+    const isAgriculture = employmentProfileSelect.value === "Agriculture";
+    agriAcreField.classList.toggle("hidden", !isAgriculture);
+    agriAcreInput.required = isAgriculture;
+    if (!isAgriculture) agriAcreInput.value = "";
+  }
+
+  employmentProfileSelect.addEventListener("change", toggleAgriAcreField);
+  toggleAgriAcreField();
 }
 
 function initAdditionalApplicantAddressCopy(index) {

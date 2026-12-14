@@ -148,7 +148,11 @@ async function renderPolicyForm(productType) {
         <input type="number" id="fTenure" placeholder="e.g. 60" min="1" max="360" />
       </div>
       <div class="pm-field">
-        <label>4. OHP <span class="req">*</span></label>
+        <label>4. Vehicle Age (in months)</label>
+        <input type="number" id="fVehicleAgeMonths" placeholder="e.g. 48" min="0" step="1" />
+      </div>
+      <div class="pm-field">
+        <label>5. OHP <span class="req">*</span></label>
         <input type="hidden" id="fOHP" />
         <div class="pm-multiselect-container" id="fOHP-container">
           <div class="pm-multiselect-selected">
@@ -181,7 +185,7 @@ async function renderPolicyForm(productType) {
         </div>
       </div>
       <div class="pm-field">
-        <label>5. O. S NO <span class="req">*</span></label>
+        <label>6. O. S NO <span class="req">*</span></label>
         <select id="fOsNo">
           <option value="">-- Select O. S NO --</option>
           <option value="None">None</option>
@@ -194,7 +198,7 @@ async function renderPolicyForm(productType) {
         </select>
       </div>
       <div class="pm-field">
-        <label>6. Income Profile <span class="req">*</span></label>
+        <label>7. Income Profile <span class="req">*</span></label>
         <select id="fIncomeProfile">
           <option value="">-- Select Income Profile --</option>
           <option value="Agri">Agri</option>
@@ -224,7 +228,7 @@ async function renderPolicyForm(productType) {
         </select>
       </div>
       <div class="pm-field">
-        <label>7. Pan Aadhaar Linked <span class="req">*</span></label>
+        <label>8. Pan Aadhaar Linked <span class="req">*</span></label>
         <select id="fPanAadhar">
           <option value="">-- Select --</option>
           <option value="Yes">Yes</option>
@@ -232,15 +236,15 @@ async function renderPolicyForm(productType) {
         </select>
       </div>
       <div class="pm-field">
-        <label>8. Minimum Age <span class="req">*</span></label>
+        <label>9. Minimum Age <span class="req">*</span></label>
         <input type="number" id="fMinAge" placeholder="e.g. 21" min="18" max="100" />
       </div>
       <div class="pm-field">
-        <label>9. Maximum Age <span class="req">*</span></label>
+        <label>10. Maximum Age <span class="req">*</span></label>
         <input type="number" id="fMaxAge" placeholder="e.g. 65" min="18" max="100" />
       </div>
       <div class="pm-field">
-        <label>10. Applicant Type <span class="req">*</span></label>
+        <label>11. Applicant Type <span class="req">*</span></label>
         <input type="hidden" id="fApplicant" />
         <div class="pm-multiselect-container" id="fApplicant-container">
           <div class="pm-multiselect-selected">
@@ -268,9 +272,11 @@ async function renderPolicyForm(productType) {
           </div>
         </div>
       </div>
-      <div class="pm-field">
-        <label>11. ABB (%) <span class="req">*</span></label>
-        <input type="number" id="fABB" placeholder="e.g. 25" min="0" max="100" step="0.01" required />
+      <div class="pm-field" id="btTenurePolicyField" style="${productType === "BT Topup" ? "" : "display:none"}">
+        <label for="fBTTenure">BT TENURE <span class="req">*</span></label>
+        <select id="fBTTenure" ${productType === "BT Topup" ? "required" : "disabled"}>
+          <option value="">-- Select BT Tenure --</option>
+        </select>
       </div>
       <div class="pm-field">
         <label>12. LTV (%) <span class="req">*</span></label>
@@ -386,6 +392,14 @@ async function renderPolicyForm(productType) {
       select.appendChild(option);
     }
   });
+
+  const btTenureSelect = document.getElementById("fBTTenure");
+  for (let month = 1; month <= 96; month++) {
+    const option = document.createElement("option");
+    option.value = String(month);
+    option.textContent = String(month).padStart(2, "0");
+    btTenureSelect.appendChild(option);
+  }
 
   const cibilToggle = document.getElementById("pmCibilToggle");
   const cibilDetails = document.getElementById("pmCibilDetails");
@@ -576,13 +590,14 @@ async function savePolicy(productType) {
   const schemeName = v("fSchemeName");
   const loanAmt    = v("fLoanAmt");
   const tenure     = v("fTenure");
+  const btTenure   = v("fBTTenure");
+  const vehicleAgeMonths = v("fVehicleAgeMonths");
   const ohp        = v("fOHP");
   const osNo       = v("fOsNo");
   const panAadhar  = v("fPanAadhar");
   const minAge     = v("fMinAge");
   const maxAge     = v("fMaxAge");
   const applicant  = v("fApplicant");
-  const abb        = v("fABB");
   const ltv        = v("fLTV");
   const cibil      = v("fCibil");
   const cibilDetails = {
@@ -624,6 +639,9 @@ async function savePolicy(productType) {
   if (!schemeName)                            return showToast("❌ Scheme Name is required");
   if (!loanAmt || isNaN(Number(loanAmt)))     return showToast("❌ Loan Amount is required");
   if (!tenure  || isNaN(Number(tenure)))      return showToast("❌ Tenure is required");
+  if (productType === "BT Topup" && !btTenure) return showToast("❌ Please select BT Tenure");
+  if (vehicleAgeMonths && (!Number.isInteger(Number(vehicleAgeMonths)) || Number(vehicleAgeMonths) < 0))
+                                               return showToast("❌ Vehicle Age must be a whole number of months");
   if (!ohp)                                   return showToast("❌ Please select OHP");
   if (!osNo)                                  return showToast("❌ Please select O. S NO");
   if (!incomeProfileType)                     return showToast("❌ Please select an Income Profile");
@@ -639,18 +657,19 @@ async function savePolicy(productType) {
   if (!maxAge)                                return showToast("❌ Maximum Age is required");
   if (Number(minAge) >= Number(maxAge))       return showToast("❌ Max Age must be greater than Min Age");
   if (!applicant)                             return showToast("❌ Please select Applicant Type");
-  if (abb === "" || !Number.isFinite(Number(abb)) || Number(abb) < 0 || Number(abb) > 100)
-                                               return showToast("❌ ABB must be between 0 and 100%");
   if (!ltv)                                   return showToast("❌ LTV is required");
   if (!cibil || !Number.isFinite(Number(cibil)) || Number(cibil) < 300 || Number(cibil) > 900)
                                                return showToast("❌ CIBIL Score must be between 300 and 900");
 
   const payload = {
     bankId: selectedBankId, bankName: selectedBankName, productType,
-    schemeName, loanAmt: Number(loanAmt), tenure: Number(tenure), ohp, osNo,
+    schemeName, loanAmt: Number(loanAmt), tenure: Number(tenure),
+    btTenure: productType === "BT Topup" ? Number(btTenure) : null,
+    vehicleAgeMonths: vehicleAgeMonths ? Number(vehicleAgeMonths) : null,
+    ohp, osNo,
     incomeProfiles, panAadhar,
     minAge: Number(minAge), maxAge: Number(maxAge),
-    applicant, abb: Number(abb), ltv: Number(ltv), cibil: Number(cibil), cibilDetails,
+    applicant, ltv: Number(ltv), cibil: Number(cibil), cibilDetails,
     customFieldValues
   };
 
@@ -796,6 +815,8 @@ function renderSavedPolicies(policies) {
         <div class="pm-policy-details">
           <span>Max Loan</span><span class="dv">₹${Number(p.loan_amt || 0).toLocaleString("en-IN")}</span>
           <span>Tenure</span><span class="dv">${esc(p.tenure)} months</span>
+          ${p.bt_tenure != null ? `<span>BT Tenure</span><span class="dv">${esc(p.bt_tenure)} months</span>` : ""}
+          <span>Vehicle Age</span><span class="dv">${p.vehicle_age_months != null ? `${esc(p.vehicle_age_months)} months` : "—"}</span>
           <span>OHP</span><span class="dv">${esc(p.ohp)}</span>
           <span>O. S NO</span><span class="dv">${esc(p.os_no)}</span>
           <span>Income</span><span class="dv">${esc(incomeStr)}</span>
@@ -803,9 +824,6 @@ function renderSavedPolicies(policies) {
           ${cibilRows}
           <span>LTV</span><span class="dv">${esc(p.ltv)}%</span>
           <span>Age</span><span class="dv">${esc(p.min_age)}–${esc(p.max_age)} yrs</span>
-          <span>ABB (%)</span><span class="dv">${Number.isFinite(Number(p.abb)) && Number(p.abb) >= 0 && Number(p.abb) <= 100
-            ? `${Number(p.abb).toLocaleString("en-IN", { maximumFractionDigits: 2 })}%`
-            : "Update required"}</span>
           <span>Applicant</span><span class="dv">${esc(p.applicant)}</span>
           <span>PAN-Aadhar</span><span class="dv">${esc(p.pan_aadhar)}</span>
           ${customRows}
@@ -993,6 +1011,9 @@ async function startEditPolicy(id) {
   document.getElementById("fSchemeName").value = policy.scheme_name || "";
   document.getElementById("fLoanAmt").value = policy.loan_amt || "";
   document.getElementById("fTenure").value = policy.tenure || "";
+  const btTenureInput = document.getElementById("fBTTenure");
+  if (btTenureInput) btTenureInput.value = policy.bt_tenure != null ? policy.bt_tenure : "";
+  document.getElementById("fVehicleAgeMonths").value = policy.vehicle_age_months != null ? policy.vehicle_age_months : "";
   document.getElementById("fOsNo").value = policy.os_no || "";
   
   // OHP multi-select:
@@ -1007,7 +1028,6 @@ async function startEditPolicy(id) {
   document.getElementById("fApplicant").value = policy.applicant || "";
   setupMultiSelect("fApplicant");
 
-  document.getElementById("fABB").value = policy.abb != null ? policy.abb : "";
   document.getElementById("fLTV").value = policy.ltv || "";
   document.getElementById("fCibil").value = policy.cibil || "";
   const cibilDetails = policy.cibil_details && typeof policy.cibil_details === "object"

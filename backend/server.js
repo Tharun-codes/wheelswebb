@@ -5729,6 +5729,8 @@ app.get("/api/ibb/price", async (req, res) => {
         scheme_name TEXT NOT NULL,
         loan_amt NUMERIC NOT NULL,
         tenure INTEGER NOT NULL,
+        bt_tenure INTEGER,
+        vehicle_age_months INTEGER,
         ohp TEXT NOT NULL,
         os_no TEXT NOT NULL DEFAULT '',
         income_profiles JSONB NOT NULL DEFAULT '[]',
@@ -5743,6 +5745,12 @@ app.get("/api/ibb/price", async (req, res) => {
         custom_field_values JSONB NOT NULL DEFAULT '{}',
         created_at TIMESTAMP DEFAULT NOW()
       )
+    `);
+    await pool.query(`
+      ALTER TABLE loan_policies ADD COLUMN IF NOT EXISTS bt_tenure INTEGER
+    `);
+    await pool.query(`
+      ALTER TABLE loan_policies ADD COLUMN IF NOT EXISTS vehicle_age_months INTEGER
     `);
     await pool.query(`
       ALTER TABLE loan_policies ADD COLUMN IF NOT EXISTS os_no TEXT NOT NULL DEFAULT ''
@@ -6057,36 +6065,41 @@ app.post("/api/policies", async (req, res) => {
   try {
     const {
       bankId, bankName, productType, schemeName, loanAmt,
-      tenure, ohp, osNo, incomeProfiles, panAadhar,
-      minAge, maxAge, applicant, abb, ltv, cibil,
+      tenure, btTenure, vehicleAgeMonths, ohp, osNo, incomeProfiles, panAadhar,
+      minAge, maxAge, applicant, ltv, cibil,
       cibilDetails, customFieldValues
     } = req.body;
 
     if (!bankId || !productType || !schemeName) {
       return res.status(400).json({ error: "bankId, productType and schemeName are required" });
     }
-    if (
-      abb === undefined ||
-      abb === null ||
-      String(abb).trim() === "" ||
-      !Number.isFinite(Number(abb)) ||
-      Number(abb) < 0 ||
-      Number(abb) > 100
-    ) {
-      return res.status(400).json({ error: "ABB must be a percentage between 0 and 100" });
+    const btTenureValue = btTenure == null || String(btTenure).trim() === ""
+      ? null
+      : Number(btTenure);
+    if ((btTenureValue !== null &&
+      (!Number.isInteger(btTenureValue) || btTenureValue < 1 || btTenureValue > 96)) ||
+      (productType === "BT Topup" && btTenureValue === null)) {
+      return res.status(400).json({ error: "BT Tenure must be between 1 and 96 months for BT Topup policies" });
+    }
+    const vehicleAgeMonthsValue = vehicleAgeMonths == null || String(vehicleAgeMonths).trim() === ""
+      ? null
+      : Number(vehicleAgeMonths);
+    if (vehicleAgeMonthsValue !== null &&
+      (!Number.isInteger(vehicleAgeMonthsValue) || vehicleAgeMonthsValue < 0)) {
+      return res.status(400).json({ error: "Vehicle age must be a non-negative whole number of months" });
     }
 
     const { rows } = await pool.query(`
       INSERT INTO loan_policies
-        (bank_id, bank_name, product_type, scheme_name, loan_amt, tenure, ohp, os_no,
+        (bank_id, bank_name, product_type, scheme_name, loan_amt, tenure, bt_tenure, vehicle_age_months, ohp, os_no,
          income_profiles, pan_aadhar, min_age, max_age, applicant, abb, ltv, cibil,
          cibil_details, custom_field_values)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
       RETURNING *
     `, [
       bankId, bankName, productType, schemeName, loanAmt,
-      tenure, ohp, osNo || "", JSON.stringify(incomeProfiles || []),
-      panAadhar, minAge, maxAge, applicant, Number(abb), ltv, cibil,
+      tenure, btTenureValue, vehicleAgeMonthsValue, ohp, osNo || "", JSON.stringify(incomeProfiles || []),
+      panAadhar, minAge, maxAge, applicant, 0, ltv, cibil,
       JSON.stringify(cibilDetails || {}),
       JSON.stringify(customFieldValues || {})
     ]);
@@ -6129,37 +6142,42 @@ app.put("/api/policies/:id", async (req, res) => {
   try {
     const { id } = req.params;
     const {
-      schemeName, loanAmt, tenure, ohp, osNo, incomeProfiles, panAadhar,
-      minAge, maxAge, applicant, abb, ltv, cibil,
+      productType, schemeName, loanAmt, tenure, btTenure, vehicleAgeMonths, ohp, osNo, incomeProfiles, panAadhar,
+      minAge, maxAge, applicant, ltv, cibil,
       cibilDetails, customFieldValues
     } = req.body;
 
     if (!schemeName) {
       return res.status(400).json({ error: "schemeName is required" });
     }
-    if (
-      abb === undefined ||
-      abb === null ||
-      String(abb).trim() === "" ||
-      !Number.isFinite(Number(abb)) ||
-      Number(abb) < 0 ||
-      Number(abb) > 100
-    ) {
-      return res.status(400).json({ error: "ABB must be a percentage between 0 and 100" });
+    const btTenureValue = btTenure == null || String(btTenure).trim() === ""
+      ? null
+      : Number(btTenure);
+    if ((btTenureValue !== null &&
+      (!Number.isInteger(btTenureValue) || btTenureValue < 1 || btTenureValue > 96)) ||
+      (productType === "BT Topup" && btTenureValue === null)) {
+      return res.status(400).json({ error: "BT Tenure must be between 1 and 96 months for BT Topup policies" });
+    }
+    const vehicleAgeMonthsValue = vehicleAgeMonths == null || String(vehicleAgeMonths).trim() === ""
+      ? null
+      : Number(vehicleAgeMonths);
+    if (vehicleAgeMonthsValue !== null &&
+      (!Number.isInteger(vehicleAgeMonthsValue) || vehicleAgeMonthsValue < 0)) {
+      return res.status(400).json({ error: "Vehicle age must be a non-negative whole number of months" });
     }
 
     const { rowCount, rows } = await pool.query(`
       UPDATE loan_policies
-      SET scheme_name = $1, loan_amt = $2, tenure = $3, ohp = $4,
-          os_no = $5, income_profiles = $6, pan_aadhar = $7, min_age = $8, max_age = $9,
-          applicant = $10, abb = $11, ltv = $12, cibil = $13,
-          cibil_details = $14, custom_field_values = $15
-      WHERE id = $16
+      SET scheme_name = $1, loan_amt = $2, tenure = $3, bt_tenure = $4, vehicle_age_months = $5, ohp = $6,
+          os_no = $7, income_profiles = $8, pan_aadhar = $9, min_age = $10, max_age = $11,
+          applicant = $12, abb = $13, ltv = $14, cibil = $15,
+          cibil_details = $16, custom_field_values = $17
+      WHERE id = $18
       RETURNING *
     `, [
-      schemeName, loanAmt, tenure, ohp,
+      schemeName, loanAmt, tenure, btTenureValue, vehicleAgeMonthsValue, ohp,
       osNo || "", JSON.stringify(incomeProfiles || []), panAadhar, minAge, maxAge,
-      applicant, Number(abb), ltv, cibil,
+      applicant, 0, ltv, cibil,
       JSON.stringify(cibilDetails || {}),
       JSON.stringify(customFieldValues || {}),
       id

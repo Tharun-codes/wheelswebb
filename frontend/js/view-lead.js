@@ -107,29 +107,30 @@ function displayLeadData(lead) {
     }
   }
   
+  const escHtml = window.escapeHtml || (v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c])));
   detailsContainer.innerHTML = `
     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 32px;">
       <div>
         <h3 style="color: #1e293b; margin-bottom: 16px; font-size: 1.25rem; font-weight: 600; border-bottom: 2px solid #3b82f6; padding-bottom: 8px;">Basic Information</h3>
         <div style="display: grid; gap: 12px;">
-          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Loan ID:</strong> <span style="color: #1f293b; font-weight: 500;">${lead.loan_id || '-'}</span></div>
-          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Name:</strong> <span style="color: #1f293b; font-weight: 500;">${data.name || '-'}</span></div>
-          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Mobile:</strong> <span style="color: #1f293b; font-weight: 500;">${data.mobile || '-'}</span></div>
-          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Email:</strong> <span style="color: #1f293b; font-weight: 500;">${data.email || '-'}</span></div>
-          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">PAN:</strong> <span style="color: #1f293b; font-weight: 500;">${data.pan || '-'}</span></div>
-          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Date of Birth:</strong> <span style="color: #1f293b; font-weight: 500;">${data.dob || '-'}</span></div>
+          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Loan ID:</strong> <span style="color: #1f293b; font-weight: 500;">${escHtml(lead.loan_id || '-')}</span></div>
+          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Name:</strong> <span style="color: #1f293b; font-weight: 500;">${escHtml(data.name || '-')}</span></div>
+          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Mobile:</strong> <span style="color: #1f293b; font-weight: 500;">${escHtml(data.mobile || '-')}</span></div>
+          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Email:</strong> <span style="color: #1f293b; font-weight: 500;">${escHtml(data.email || '-')}</span></div>
+          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">PAN:</strong> <span style="color: #1f293b; font-weight: 500;">${escHtml(data.pan || '-')}</span></div>
+          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Date of Birth:</strong> <span style="color: #1f293b; font-weight: 500;">${escHtml(data.dob || '-')}</span></div>
         </div>
       </div>
       
       <div>
         <h3 style="color: #1e293b; margin-bottom: 16px; font-size: 1.25rem; font-weight: 600; border-bottom: 2px solid #3b82f6; padding-bottom: 8px;">Loan Details</h3>
         <div style="display: grid; gap: 12px;">
-          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Loan Type:</strong> <span style="color: #1f293b; font-weight: 500;">${lead.loan_type || '-'}</span></div>
+          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Loan Type:</strong> <span style="color: #1f293b; font-weight: 500;">${escHtml(lead.loan_type || '-')}</span></div>
           <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Loan Amount:</strong> <span style="color: #1f293b; font-weight: 500; color: #059669;">₹${Number(data.loanAmount || 0).toLocaleString('en-IN')}</span></div>
-          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Loan Tenure:</strong> <span style="color: #1f293b; font-weight: 500;">${data.loanTenure || '-'} months</span></div>
-          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Interest Rate:</strong> <span style="color: #1f293b; font-weight: 500;">${data.interestRate || '-'}%</span></div>
+          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Loan Tenure:</strong> <span style="color: #1f293b; font-weight: 500;">${escHtml(data.loanTenure || '-')} months</span></div>
+          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Interest Rate:</strong> <span style="color: #1f293b; font-weight: 500;">${escHtml(data.interestRate || '-')}%</span></div>
           <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">EMI:</strong> <span style="color: #1f293b; font-weight: 500; color: #059669;">₹${Number(data.emi || 0).toLocaleString('en-IN')}</span></div>
-          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Stage:</strong> <span style="color: #1f293b; font-weight: 600; color: #3b82f6; background: #eff6ff; padding: 4px 8px; border-radius: 4px;">${lead.stage || data.loanStage || '-'}</span></div>
+          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Stage:</strong> <span style="color: #1f293b; font-weight: 600; color: #3b82f6; background: #eff6ff; padding: 4px 8px; border-radius: 4px;">${escHtml(lead.stage || data.loanStage || '-')}</span></div>
         </div>
       </div>
     </div>
@@ -138,20 +139,20 @@ function displayLeadData(lead) {
       <div>
         <h3 style="color: #1e293b; margin-bottom: 16px; font-size: 1.25rem; font-weight: 600; border-bottom: 2px solid #3b82f6; padding-bottom: 8px;">Address Information</h3>
         <div style="display: grid; gap: 12px;">
-          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Current Address:</strong> <span style="color: #1f293b; font-weight: 500;">${data.currentAddress || '-'}</span></div>
-          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Pincode:</strong> <span style="color: #1f293b; font-weight: 500;">${data.pincode || '-'}</span></div>
-          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">District:</strong> <span style="color: #1f293b; font-weight: 500;">${data.district || '-'}</span></div>
-          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">State:</strong> <span style="color: #1f293b; font-weight: 500;">${data.state || '-'}</span></div>
+          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Current Address:</strong> <span style="color: #1f293b; font-weight: 500;">${escHtml(data.currentAddress || '-')}</span></div>
+          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Pincode:</strong> <span style="color: #1f293b; font-weight: 500;">${escHtml(data.pincode || '-')}</span></div>
+          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">District:</strong> <span style="color: #1f293b; font-weight: 500;">${escHtml(data.district || '-')}</span></div>
+          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">State:</strong> <span style="color: #1f293b; font-weight: 500;">${escHtml(data.state || '-')}</span></div>
         </div>
       </div>
       
       <div>
         <h3 style="color: #1e293b; margin-bottom: 16px; font-size: 1.25rem; font-weight: 600; border-bottom: 2px solid #3b82f6; padding-bottom: 8px;">Employment & Income</h3>
         <div style="display: grid; gap: 12px;">
-          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Employment Type:</strong> <span style="color: #1f293b; font-weight: 500;">${data.employmentType || '-'}</span></div>
-          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Company Name:</strong> <span style="color: #1f293b; font-weight: 500;">${data.companyName || '-'}</span></div>
+          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Employment Type:</strong> <span style="color: #1f293b; font-weight: 500;">${escHtml(data.employmentType || '-')}</span></div>
+          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Company Name:</strong> <span style="color: #1f293b; font-weight: 500;">${escHtml(data.companyName || '-')}</span></div>
           <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Monthly Income:</strong> <span style="color: #1f293b; font-weight: 500; color: #059669;">₹${Number(data.monthlyIncome || 0).toLocaleString('en-IN')}</span></div>
-          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Work Experience:</strong> <span style="color: #1f293b; font-weight: 500;">${data.workExperience || '-'} years</span></div>
+          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Work Experience:</strong> <span style="color: #1f293b; font-weight: 500;">${escHtml(data.workExperience || '-')} years</span></div>
         </div>
       </div>
     </div>
@@ -161,9 +162,9 @@ function displayLeadData(lead) {
       <div>
         <h3 style="color: #1e293b; margin-bottom: 16px; font-size: 1.25rem; font-weight: 600; border-bottom: 2px solid #3b82f6; padding-bottom: 8px;">Vehicle Information</h3>
         <div style="display: grid; gap: 12px;">
-          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Vehicle Type:</strong> <span style="color: #1f293b; font-weight: 500;">${data.vehicle || '-'}</span></div>
-          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">RC Number:</strong> <span style="color: #1f293b; font-weight: 500;">${data.rcNo || '-'}</span></div>
-          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Dealer:</strong> <span style="color: #1f293b; font-weight: 500;">${data.caseDealer || '-'}</span></div>
+          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Vehicle Type:</strong> <span style="color: #1f293b; font-weight: 500;">${escHtml(data.vehicle || '-')}</span></div>
+          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">RC Number:</strong> <span style="color: #1f293b; font-weight: 500;">${escHtml(data.rcNo || '-')}</span></div>
+          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Dealer:</strong> <span style="color: #1f293b; font-weight: 500;">${escHtml(data.caseDealer || '-')}</span></div>
           <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Vehicle Value:</strong> <span style="color: #1f293b; font-weight: 500; color: #059669;">₹${Number(data.vehicleValue || 0).toLocaleString('en-IN')}</span></div>
         </div>
       </div>
@@ -171,9 +172,9 @@ function displayLeadData(lead) {
       <div>
         <h3 style="color: #1e293b; margin-bottom: 16px; font-size: 1.25rem; font-weight: 600; border-bottom: 2px solid #3b82f6; padding-bottom: 8px;">Bank & DSA</h3>
         <div style="display: grid; gap: 12px;">
-          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Bank/Finance:</strong> <span style="color: #1f293b; font-weight: 500;">${data.bankFinance || data.loanDsa || '-'}</span></div>
-          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">DSA Name:</strong> <span style="color: #1f293b; font-weight: 500;">${data.dsa || '-'}</span></div>
-          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Basic Reference:</strong> <span style="color: #1f293b; font-weight: 500;">${data.basicRefNameMobile || '-'}</span></div>
+          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Bank/Finance:</strong> <span style="color: #1f293b; font-weight: 500;">${escHtml(data.bankFinance || data.loanDsa || '-')}</span></div>
+          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">DSA Name:</strong> <span style="color: #1f293b; font-weight: 500;">${escHtml(data.dsa || '-')}</span></div>
+          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Basic Reference:</strong> <span style="color: #1f293b; font-weight: 500;">${escHtml(data.basicRefNameMobile || '-')}</span></div>
         </div>
       </div>
     </div>
@@ -183,18 +184,18 @@ function displayLeadData(lead) {
       <div>
         <h3 style="color: #1e293b; margin-bottom: 16px; font-size: 1.25rem; font-weight: 600; border-bottom: 2px solid #3b82f6; padding-bottom: 8px;">System Information</h3>
         <div style="display: grid; gap: 12px;">
-          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Created:</strong> <span style="color: #1f293b; font-weight: 500;">${formatDate(lead.created_at)}</span></div>
-          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Updated:</strong> <span style="color: #1f293b; font-weight: 500;">${formatDate(lead.updated_at)}</span></div>
-          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Created By:</strong> <span style="color: #1f293b; font-weight: 500;">User ID ${lead.created_by || '-'}</span></div>
+          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Created:</strong> <span style="color: #1f293b; font-weight: 500;">${escHtml(formatDate(lead.created_at))}</span></div>
+          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Updated:</strong> <span style="color: #1f293b; font-weight: 500;">${escHtml(formatDate(lead.updated_at))}</span></div>
+          <div style="display: flex; justify-content: space-between;"><strong style="color: #374151;">Created By:</strong> <span style="color: #1f293b; font-weight: 500;">User ID ${escHtml(lead.created_by || '-')}</span></div>
         </div>
       </div>
       
       <div>
         <h3 style="color: #1e293b; margin-bottom: 16px; font-size: 1.25rem; font-weight: 600; border-bottom: 2px solid #3b82f6; padding-bottom: 8px;">Actions</h3>
         <div style="display: flex; gap: 12px; flex-wrap: wrap;">
-          <a href="/used-car-loan.html?loanId=${lead.loan_id}" style="background: #3b82f6; color: white; padding: 12px 24px; text-decoration: none; border-radius: 8px; font-weight: 500; transition: all 0.2s ease; border: none; cursor: pointer;" onmouseover="this.style.background='#2563eb'" onmouseout="this.style.background='#3b82f6'">Edit Lead</a>
+          <a href="/used-car-loan.html?loanId=${encodeURIComponent(lead.loan_id || '')}" style="background: #3b82f6; color: white; padding: 12px 24px; text-decoration: none; border-radius: 8px; font-weight: 500; transition: all 0.2s ease; border: none; cursor: pointer;" onmouseover="this.style.background='#2563eb'" onmouseout="this.style.background='#3b82f6'">Edit Lead</a>
           <a href="/view-cases.html" style="background: #6b7280; color: white; padding: 12px 24px; text-decoration: none; border-radius: 8px; font-weight: 500; transition: all 0.2s ease; border: none; cursor: pointer;" onmouseover="this.style.background='#4b5563'" onmouseout="this.style.background='#6b7280'">Back to List</a>
-          ${user.role === 'admin' ? `<button onclick="deleteLead('${lead.loan_id}')" style="background: #ef4444; color: white; padding: 12px 24px; border: none; border-radius: 8px; font-weight: 500; cursor: pointer; transition: all 0.2s ease;" onmouseover="this.style.background='#dc2626'" onmouseout="this.style.background='#ef4444'">Delete Lead</button>` : ''}
+          ${user.role === 'admin' ? `<button id="deleteLeadBtn" data-loan-id="${escHtml(lead.loan_id || '')}" style="background: #ef4444; color: white; padding: 12px 24px; border: none; border-radius: 8px; font-weight: 500; cursor: pointer; transition: all 0.2s ease;" onmouseover="this.style.background='#dc2626'" onmouseout="this.style.background='#ef4444'">Delete Lead</button>` : ''}
         </div>
       </div>
     </div>
@@ -205,6 +206,10 @@ function displayLeadData(lead) {
     main.insertBefore(detailsContainer, heading.nextSibling);
   } else {
     main.appendChild(detailsContainer);
+  }
+  const deleteBtn = document.getElementById('deleteLeadBtn');
+  if (deleteBtn) {
+    deleteBtn.addEventListener('click', () => deleteLead(deleteBtn.dataset.loanId));
   }
 }
 

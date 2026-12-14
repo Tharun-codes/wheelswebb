@@ -1,4 +1,5 @@
 const user = JSON.parse(localStorage.getItem("user"));
+const escHtml = (v) => (window.escapeHtml ? window.escapeHtml(v) : String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c])));
 if (!user || user.role !== "admin") {
   showToast("Admin access only");
   location.href = "/dashboard.html";
@@ -177,7 +178,7 @@ const searchTerm = searchInput ? searchInput.value.toLowerCase().trim() : "";
     div.innerHTML = `
       <div class="empty-state">
         <div class="empty-state-icon">🔍</div>
-        <p>No employees or dealers found for "${searchTerm}"</p>
+        <p>No employees or dealers found for "${escHtml(searchTerm)}"</p>
         <small>Try searching by username (exact) or role (employee/dealer/manager)</small>
       </div>
     `;
@@ -194,12 +195,12 @@ const searchTerm = searchInput ? searchInput.value.toLowerCase().trim() : "";
     employeeItem.dataset.employeeId = e.id;
     
     employeeItem.innerHTML = `
-      <input type="checkbox" class="employee-checkbox" value="${e.id}" ${isAssigned ? 'checked' : ''}>
+      <input type="checkbox" class="employee-checkbox" value="${escHtml(e.id)}" ${isAssigned ? 'checked' : ''}>
       <div class="employee-info">
-        <div class="employee-name">${e.username}</div>
-        <div class="employee-role">${e.role}</div>
+        <div class="employee-name">${escHtml(e.username)}</div>
+        <div class="employee-role">${escHtml(e.role)}</div>
       </div>
-      <div class="employee-avatar">${e.username.charAt(0).toUpperCase()}</div>
+      <div class="employee-avatar">${escHtml((e.username || "?").charAt(0).toUpperCase())}</div>
     `;
 
     employeeItem.addEventListener('click', (e) => {
@@ -399,11 +400,14 @@ function renderAssignmentsTable(assignments) {
     const manager = assignment.manager;
     const assignedEmployees = assignment.employees;
     
-        const employeeTags = assignedEmployees.map(emp => `
+    const employeeTags = assignedEmployees.map(emp => `
       <span class="employee-tag">
-        ${emp.username}
+        ${escHtml(emp.username)}
         <button class="mini-unassign"
-          onclick="unassignSingle(${manager.id}, ${emp.id}, '${manager.username}', '${emp.username}')">
+          data-parent-id="${escHtml(manager.id)}"
+          data-child-id="${escHtml(emp.id)}"
+          data-parent-name="${escHtml(manager.username)}"
+          data-child-name="${escHtml(emp.username)}">
           ✕
         </button>
       </span>
@@ -412,7 +416,7 @@ function renderAssignmentsTable(assignments) {
 
     return `
       <tr>
-        <td><strong>${manager.username}</strong></td>
+        <td><strong>${escHtml(manager.username)}</strong></td>
         <td>
           <div class="employee-tags">
             ${employeeTags}
@@ -422,7 +426,7 @@ function renderAssignmentsTable(assignments) {
           <span class="employee-count">${assignedEmployees.length}</span>
         </td>
         <td>
-          <button class="action-btn unassign" onclick="unassignAllFromManager(${manager.id}, '${manager.username}')">
+          <button class="action-btn unassign" data-manager-id="${escHtml(manager.id)}" data-manager-name="${escHtml(manager.username)}">
             Unassign All
           </button>
         </td>
@@ -522,9 +526,12 @@ function renderEmployeeAssignmentsTable(employeeAssignments) {
     
     const dealerTags = assignedDealers.map(dealer => `
       <span class="employee-tag">
-        ${dealer.username}
+        ${escHtml(dealer.username)}
         <button class="mini-unassign"
-          onclick="unassignSingle(${employee.id}, ${dealer.id}, '${employee.username}', '${dealer.username}')">
+          data-parent-id="${escHtml(employee.id)}"
+          data-child-id="${escHtml(dealer.id)}"
+          data-parent-name="${escHtml(employee.username)}"
+          data-child-name="${escHtml(dealer.username)}">
           ✕
         </button>
       </span>
@@ -533,7 +540,7 @@ function renderEmployeeAssignmentsTable(employeeAssignments) {
 
     return `
       <tr>
-        <td><strong>${employee.username}</strong></td>
+        <td><strong>${escHtml(employee.username)}</strong></td>
         <td>
           <div class="employee-tags">
             ${dealerTags}
@@ -543,7 +550,7 @@ function renderEmployeeAssignmentsTable(employeeAssignments) {
           <span class="employee-count">${assignedDealers.length}</span>
         </td>
         <td>
-          <button class="action-btn unassign" data-employee-id="${employee.id}" data-employee-name="${employee.username}">
+          <button class="action-btn unassign" data-employee-id="${escHtml(employee.id)}" data-employee-name="${escHtml(employee.username)}">
             Unassign All
           </button>
         </td>
@@ -554,10 +561,22 @@ function renderEmployeeAssignmentsTable(employeeAssignments) {
 
 // Add event delegation for unassign buttons
 document.addEventListener('click', (e) => {
-  if (e.target.matches('.action-btn.unassign')) {
-    const employeeId = e.target.dataset.employeeId;
-    const employeeName = e.target.dataset.employeeName;
-    unassignAllFromEmployee(Number(employeeId), employeeName);
+  const miniBtn = e.target.closest('.mini-unassign');
+  if (miniBtn && miniBtn.dataset.parentId) {
+    unassignSingle(
+      Number(miniBtn.dataset.parentId),
+      Number(miniBtn.dataset.childId),
+      miniBtn.dataset.parentName,
+      miniBtn.dataset.childName
+    );
+    return;
+  }
+  const unassignBtn = e.target.closest('.action-btn.unassign');
+  if (!unassignBtn) return;
+  if (unassignBtn.dataset.managerId) {
+    unassignAllFromManager(Number(unassignBtn.dataset.managerId), unassignBtn.dataset.managerName);
+  } else if (unassignBtn.dataset.employeeId) {
+    unassignAllFromEmployee(Number(unassignBtn.dataset.employeeId), unassignBtn.dataset.employeeName);
   }
 });
 

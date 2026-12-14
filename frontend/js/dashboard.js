@@ -128,14 +128,15 @@ function renderNotifications(notifications) {
     return;
   }
   
+  const escHtml = window.escapeHtml || (v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c])));
   notificationList.innerHTML = notifications.map(notification => {
     const time = formatNotificationTime(notification.created_at);
     const unreadClass = !notification.is_read ? 'unread' : '';
     
     return `
       <div class="notification-item ${unreadClass}">
-        <div class="notification-message">${notification.message}</div>
-        <div class="notification-time">Time: ${time}</div>
+        <div class="notification-message">${escHtml(notification.message)}</div>
+        <div class="notification-time">Time: ${escHtml(time)}</div>
       </div>
     `;
   }).join('');

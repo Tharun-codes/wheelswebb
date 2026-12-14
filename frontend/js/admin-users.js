@@ -1,5 +1,6 @@
 console.log('admin-users.js v2 loaded');
 const user = JSON.parse(localStorage.getItem("user"));
+const esc = (v) => (window.escapeHtml ? window.escapeHtml(v) : String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c])));
 
 if (!user || user.role !== "admin") {
   alert("Admin access only");
@@ -56,16 +57,16 @@ function renderUsers(filter = "") {
     }
 
 tr.innerHTML = `
-  <td>${u.username}</td>
+  <td>${esc(u.username)}</td>
   <td><span aria-label="Password stored securely">••••••••</span></td>
-  <td>${formatRole(u.role)}</td>
+  <td>${esc(formatRole(u.role))}</td>
   <td>
     <span class="status-pill ${statusClass}">
-      ${status}
+      ${esc(status)}
     </span>
   </td>
   <td class="info-cell"></td>
-  <td>${u.last_login ? new Date(u.last_login).toLocaleString() : "-"}</td>
+  <td>${u.last_login ? esc(new Date(u.last_login).toLocaleString()) : "-"}</td>
 `;
 // Add Info button for managers
 const infoCell = tr.querySelector(".info-cell");
@@ -548,15 +549,7 @@ if (role === "rto_agent") {
       // CREATE new user
       if (!password) return showToast("Password required for new users");
       
-      console.log("CREATING USER:", { username, password, role, profile,  employeeProfile });
-console.log("SENDING DATA:", {
-  username,
-  password,
-  role,
-  profile,
-  employeeProfile,
-  rtoProfile
-});
+      console.log("CREATING USER:", { username, role });
 
           res = await fetch("/api/admin/users", {
           method: "POST",
@@ -745,32 +738,32 @@ function openManagerInfo(userId) {
     <div style="line-height:1.9">
 
       <h3 style="margin-bottom:8px">
-        ${u.first_name || ""} ${u.last_name || ""}
+        ${esc(u.first_name || "")} ${esc(u.last_name || "")}
       </h3>
 
       <h4>Personal Details</h4>
-      📅 <b>DOB:</b> ${u.dob ? new Date(u.dob).toLocaleDateString() : "-"}<br>
-      🗓 <b>Joining Date:</b> ${u.joining_date ? new Date(u.joining_date).toLocaleDateString() : "-"}<br>
+      📅 <b>DOB:</b> ${u.dob ? esc(new Date(u.dob).toLocaleDateString()) : "-"}<br>
+      🗓 <b>Joining Date:</b> ${u.joining_date ? esc(new Date(u.joining_date).toLocaleDateString()) : "-"}<br>
 
-      🪪 <b>PAN:</b> ${u.pan || "-"}<br>
-      🧾 <b>Aadhar:</b> ${u.aadhar || "-"}<br>
+      🪪 <b>PAN:</b> ${esc(u.pan || "-")}<br>
+      🧾 <b>Aadhar:</b> ${esc(u.aadhar || "-")}<br>
 
-      📞 <b>Mobile:</b> ${u.mobile || "-"}<br>
-      👨‍👩‍👦 <b>Father Mobile:</b> ${u.father_mobile_no || "-"}<br>
-      👩 <b>Mother Mobile:</b> ${u.mother_mobile_no || "-"}<br>
+      📞 <b>Mobile:</b> ${esc(u.mobile || "-")}<br>
+      👨‍👩‍👦 <b>Father Mobile:</b> ${esc(u.father_mobile_no || "-")}<br>
+      👩 <b>Mother Mobile:</b> ${esc(u.mother_mobile_no || "-")}<br>
 
-      ✉️ <b>Personal Email:</b> ${u.personal_email || "-"}<br>
-      🏢 <b>Office Email:</b> ${u.office_email || "-"}<br>
+      ✉️ <b>Personal Email:</b> ${esc(u.personal_email || "-")}<br>
+      🏢 <b>Office Email:</b> ${esc(u.office_email || "-")}<br>
 
-      📍 <b>Location:</b> ${u.location || "-"}<br>
+      📍 <b>Location:</b> ${esc(u.location || "-")}<br>
 
       <hr>
 
       <h4>Bank Details</h4>
-      🏦 <b>Bank Name:</b> ${u.bank_name || "-"}<br>
-      💳 <b>Account No:</b> ${u.account_no || "-"}<br>
-      🏷 <b>IFSC:</b> ${u.ifsc || "-"}<br>
-      🌿 <b>Branch:</b> ${u.bank_branch || "-"}
+      🏦 <b>Bank Name:</b> ${esc(u.bank_name || "-")}<br>
+      💳 <b>Account No:</b> ${esc(u.account_no || "-")}<br>
+      🏷 <b>IFSC:</b> ${esc(u.ifsc || "-")}<br>
+      🌿 <b>Branch:</b> ${esc(u.bank_branch || "-")}
     </div>
   `;
 
@@ -792,31 +785,31 @@ async function openEmployeeInfo(userId) {
 
     document.getElementById("managerInfoBody").innerHTML = `
       <div style="line-height:1.8">
-        <b>${data.first_name} ${data.last_name || ""}</b><br>
+        <b>${esc(data.first_name || "")} ${esc(data.last_name || "")}</b><br>
 
-        🆔 <b>Employee ID:</b> ${data.employee_id}<br>
+        🆔 <b>Employee ID:</b> ${esc(data.employee_id || "-")}<br>
 
-        📅 <b>DOB:</b> ${data.dob ? new Date(data.dob).toLocaleDateString() : "-"}<br>
-        🗓 <b>Joining:</b> ${data.joining_date ? new Date(data.joining_date).toLocaleDateString() : "-"}<br>
+        📅 <b>DOB:</b> ${data.dob ? esc(new Date(data.dob).toLocaleDateString()) : "-"}<br>
+        🗓 <b>Joining:</b> ${data.joining_date ? esc(new Date(data.joining_date).toLocaleDateString()) : "-"}<br>
 
-        🪪 <b>PAN:</b> ${data.pan_no || "-"}<br>
-        🧾 <b>Aadhar:</b> ${data.aadhar_no || "-"}<br>
+        🪪 <b>PAN:</b> ${esc(data.pan_no || "-")}<br>
+        🧾 <b>Aadhar:</b> ${esc(data.aadhar_no || "-")}<br>
 
-        📞 <b>Mobile:</b> ${data.mobile_no || "-"}<br>
-        👨‍👩‍👦 <b>Father:</b> ${data.father_mobile_no || "-"}<br>
-        👩 <b>Mother:</b> ${data.mother_mobile_no || "-"}<br>
+        📞 <b>Mobile:</b> ${esc(data.mobile_no || "-")}<br>
+        👨‍👩‍👦 <b>Father:</b> ${esc(data.father_mobile_no || "-")}<br>
+        👩 <b>Mother:</b> ${esc(data.mother_mobile_no || "-")}<br>
 
-        ✉️ <b>Personal Email:</b> ${data.personal_email || "-"}<br>
-        🏢 <b>Office Email:</b> ${data.office_email || "-"}<br>
+        ✉️ <b>Personal Email:</b> ${esc(data.personal_email || "-")}<br>
+        🏢 <b>Office Email:</b> ${esc(data.office_email || "-")}<br>
 
-        📍 <b>Location:</b> ${data.location || "-"}<br>
+        📍 <b>Location:</b> ${esc(data.location || "-")}<br>
 
         <hr>
 
-        🏦 <b>Bank:</b> ${data.bank_name || "-"}<br>
-        💳 <b>Account No:</b> ${data.account_no || "-"}<br>
-        🏷 <b>IFSC:</b> ${data.ifsc || "-"}<br>
-        🌿 <b>Branch:</b> ${data.bank_branch || "-"}
+        🏦 <b>Bank:</b> ${esc(data.bank_name || "-")}<br>
+        💳 <b>Account No:</b> ${esc(data.account_no || "-")}<br>
+        🏷 <b>IFSC:</b> ${esc(data.ifsc || "-")}<br>
+        🌿 <b>Branch:</b> ${esc(data.bank_branch || "-")}
       </div>
     `;
 
@@ -861,28 +854,28 @@ async function openDealerInfo(userId) {
     document.getElementById("managerInfoBody").innerHTML = `
       <div style="line-height:1.9">
 
-        <h3>${data.dealer_name || "-"}</h3>
-        🆔 <b>Dealer Code:</b> ${data.dealer_code || "-"}<br><br>
+        <h3>${esc(data.dealer_name || "-")}</h3>
+        🆔 <b>Dealer Code:</b> ${esc(data.dealer_code || "-")}<br><br>
 
         <h4>Personal Details</h4>
-        📅 <b>DOB:</b> ${data.dob ? new Date(data.dob).toLocaleDateString() : "-"}<br>
-        🪪 <b>PAN:</b> ${data.pan_no || "-"}<br>
-        🧾 <b>Aadhar:</b> ${data.aadhar_no || "-"}<br>
+        📅 <b>DOB:</b> ${data.dob ? esc(new Date(data.dob).toLocaleDateString()) : "-"}<br>
+        🪪 <b>PAN:</b> ${esc(data.pan_no || "-")}<br>
+        🧾 <b>Aadhar:</b> ${esc(data.aadhar_no || "-")}<br>
 
-        📞 <b>Mobile:</b> ${data.mobile_no || "-"}<br>
-        👨 <b>Father:</b> ${data.father_mobile_no || "-"}<br>
-        👩 <b>Mother:</b> ${data.mother_mobile_no || "-"}<br>
+        📞 <b>Mobile:</b> ${esc(data.mobile_no || "-")}<br>
+        👨 <b>Father:</b> ${esc(data.father_mobile_no || "-")}<br>
+        👩 <b>Mother:</b> ${esc(data.mother_mobile_no || "-")}<br>
 
-        ✉️ <b>Email:</b> ${data.email || "-"}<br>
-        📍 <b>Location:</b> ${data.location || "-"}<br>
+        ✉️ <b>Email:</b> ${esc(data.email || "-")}<br>
+        📍 <b>Location:</b> ${esc(data.location || "-")}<br>
 
         <hr>
 
         <h4>Bank Details</h4>
-        🏦 <b>Bank:</b> ${data.bank_name || "-"}<br>
-        💳 <b>Account:</b> ${data.account_no || "-"}<br>
-        🏷 <b>IFSC:</b> ${data.ifsc || "-"}<br>
-        🌿 <b>Branch:</b> ${data.bank_branch || "-"}
+        🏦 <b>Bank:</b> ${esc(data.bank_name || "-")}<br>
+        💳 <b>Account:</b> ${esc(data.account_no || "-")}<br>
+        🏷 <b>IFSC:</b> ${esc(data.ifsc || "-")}<br>
+        🌿 <b>Branch:</b> ${esc(data.bank_branch || "-")}
       </div>
     `;
 
@@ -905,33 +898,33 @@ async function openRtoInfo(userId) {
     document.getElementById("managerInfoBody").innerHTML = `
       <div style="line-height:1.9">
 
-        <h3>${data.first_name || "-"} ${data.last_name || ""}</h3>
-        <b>Username:</b> ${data.username || "-"}<br><br>
+        <h3>${esc(data.first_name || "-")} ${esc(data.last_name || "")}</h3>
+        <b>Username:</b> ${esc(data.username || "-")}<br><br>
 
         <h4>Personal Details</h4>
-        🆔 <b>Agent ID:</b> ${data.agent_id || "-"}<br>
-        📅 <b>DOB:</b> ${data.dob ? new Date(data.dob).toLocaleDateString() : "-"}<br>
-        🗓 <b>Joining Date:</b> ${data.joining_date ? new Date(data.joining_date).toLocaleDateString() : "-"}<br>
+        🆔 <b>Agent ID:</b> ${esc(data.agent_id || "-")}<br>
+        📅 <b>DOB:</b> ${data.dob ? esc(new Date(data.dob).toLocaleDateString()) : "-"}<br>
+        🗓 <b>Joining Date:</b> ${data.joining_date ? esc(new Date(data.joining_date).toLocaleDateString()) : "-"}<br>
 
-        🪪 <b>PAN:</b> ${data.pan_no || "-"}<br>
-        🧾 <b>Aadhar:</b> ${data.aadhar_no || "-"}<br>
+        🪪 <b>PAN:</b> ${esc(data.pan_no || "-")}<br>
+        🧾 <b>Aadhar:</b> ${esc(data.aadhar_no || "-")}<br>
 
-        📞 <b>Mobile:</b> ${data.mobile_no || "-"}<br>
-        👨 <b>Father Mobile:</b> ${data.father_mobile_no || "-"}<br>
-        👩 <b>Mother Mobile:</b> ${data.mother_mobile_no || "-"}<br>
+        📞 <b>Mobile:</b> ${esc(data.mobile_no || "-")}<br>
+        👨 <b>Father Mobile:</b> ${esc(data.father_mobile_no || "-")}<br>
+        👩 <b>Mother Mobile:</b> ${esc(data.mother_mobile_no || "-")}<br>
 
-        ✉️ <b>Personal Email:</b> ${data.personal_email || "-"}<br>
-        🏢 <b>Office Email:</b> ${data.office_email || "-"}<br>
+        ✉️ <b>Personal Email:</b> ${esc(data.personal_email || "-")}<br>
+        🏢 <b>Office Email:</b> ${esc(data.office_email || "-")}<br>
 
-        📍 <b>Location:</b> ${data.location || "-"}<br>
+        📍 <b>Location:</b> ${esc(data.location || "-")}<br>
 
         <hr>
 
         <h4>Bank Details</h4>
-        🏦 <b>Bank Name:</b> ${data.bank_name || "-"}<br>
-        💳 <b>Account No:</b> ${data.account_no || "-"}<br>
-        🏷 <b>IFSC:</b> ${data.ifsc || "-"}<br>
-        🌿 <b>Branch:</b> ${data.bank_branch || "-"}
+        🏦 <b>Bank Name:</b> ${esc(data.bank_name || "-")}<br>
+        💳 <b>Account No:</b> ${esc(data.account_no || "-")}<br>
+        🏷 <b>IFSC:</b> ${esc(data.ifsc || "-")}<br>
+        🌿 <b>Branch:</b> ${esc(data.bank_branch || "-")}
       </div>
     `;
 

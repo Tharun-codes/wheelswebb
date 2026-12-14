@@ -476,13 +476,14 @@
                 return;
             }
 
+            const escHtml = window.escapeHtml || (v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c])));
             tbody.innerHTML = transactions.map(transaction => `
                 <tr>
-                    <td>${new Date(transaction.created_at).toLocaleString()}</td>
-                    <td class="type-${transaction.type}">${transaction.type.toUpperCase()}</td>
-                    <td>${transaction.points}</td>
-                    <td>${transaction.reason}</td>
-                    <td>${transaction.created_by_name}</td>
+                    <td>${escHtml(new Date(transaction.created_at).toLocaleString())}</td>
+                    <td class="type-${escHtml(transaction.type)}">${escHtml((transaction.type || "").toUpperCase())}</td>
+                    <td>${escHtml(transaction.points)}</td>
+                    <td>${escHtml(transaction.reason)}</td>
+                    <td>${escHtml(transaction.created_by_name)}</td>
                 </tr>
             `).join('');
         }

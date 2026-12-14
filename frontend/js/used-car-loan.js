@@ -197,6 +197,7 @@ function updateOhpRelationOptions() {
           return;
         }
 
+        const escHtml = window.escapeHtml || (v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c])));
         // Build match cards
         matchList.innerHTML = data.leads.map((lead, i) => {
           const loginDate = lead.loginDate
@@ -207,11 +208,11 @@ function updateOhpRelationOptions() {
             : '-';
 
           return `<div style="background:#fffbeb; border:1px solid #fcd34d; border-radius:8px; padding:0.65rem 1rem; display:grid; grid-template-columns: repeat(auto-fit,minmax(160px,1fr)); gap:0.4rem 1rem; font-size:0.82rem;">
-            <div><span style="color:#78350f; font-weight:600;">LOAN ID</span><br><span style="color:#1e293b;">${lead.loanId}</span></div>
-            <div><span style="color:#78350f; font-weight:600;">LOGIN DATE</span><br><span style="color:#1e293b;">${loginDate}</span></div>
-            <div><span style="color:#78350f; font-weight:600;">APPLICANT NAME</span><br><span style="color:#1e293b;">${lead.applicantName}</span></div>
-            <div><span style="color:#78350f; font-weight:600;">LOGIN EXECUTIVE</span><br><span style="color:#1e293b;">${lead.loginExecutive}</span></div>
-            <div><span style="color:#78350f; font-weight:600;">DEALER NAME</span><br><span style="color:#1e293b;">${lead.dealerName}</span></div>
+            <div><span style="color:#78350f; font-weight:600;">LOAN ID</span><br><span style="color:#1e293b;">${escHtml(lead.loanId)}</span></div>
+            <div><span style="color:#78350f; font-weight:600;">LOGIN DATE</span><br><span style="color:#1e293b;">${escHtml(loginDate)}</span></div>
+            <div><span style="color:#78350f; font-weight:600;">APPLICANT NAME</span><br><span style="color:#1e293b;">${escHtml(lead.applicantName)}</span></div>
+            <div><span style="color:#78350f; font-weight:600;">LOGIN EXECUTIVE</span><br><span style="color:#1e293b;">${escHtml(lead.loginExecutive)}</span></div>
+            <div><span style="color:#78350f; font-weight:600;">DEALER NAME</span><br><span style="color:#1e293b;">${escHtml(lead.dealerName)}</span></div>
           </div>`;
         }).join('');
 
@@ -2206,6 +2207,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const topScore = sorted[0].totalScore;
 
+        const escHtml = window.escapeHtml || (v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c])));
         const html = `
           <div style="margin-bottom:0.75rem;display:flex;align-items:center;justify-content:space-between;">
             <p style="font-weight:600;color:#374151;font-size:0.95rem;">Found ${sorted.length} matching polic${sorted.length === 1 ? "y" : "ies"}</p>
@@ -2218,7 +2220,7 @@ document.addEventListener('DOMContentLoaded', function () {
               const colors = getScoreColor(pct);
               const isTop = idx === 0;
               return `
-                <div class="policy-match-card" data-bank-name="${p.bank_name}" data-idx="${idx}"
+                <div class="policy-match-card" data-bank-name="${escHtml(p.bank_name)}" data-idx="${idx}"
                   style="border:1.5px solid ${colors.border}; border-radius:12px; padding:1rem 1.2rem; background:#fff; cursor:pointer; transition:all 0.2s; position:relative; box-shadow: ${isTop ? "0 4px 16px rgba(0,0,0,0.1)" : "0 1px 4px rgba(0,0,0,0.06)"};"
                   onmouseenter="this.style.transform='translateY(-2px)';this.style.boxShadow='0 8px 24px rgba(0,0,0,0.12)'"
                   onmouseleave="this.style.transform='';this.style.boxShadow='${isTop ? "0 4px 16px rgba(0,0,0,0.1)" : "0 1px 4px rgba(0,0,0,0.06)"}'">
@@ -2227,8 +2229,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
                   <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap;">
                     <div style="flex:1;min-width:160px;">
-                      <p style="font-size:0.95rem;font-weight:700;color:#1e293b;margin:0;">${p.bank_name}</p>
-                      <p style="font-size:0.82rem;color:#475569;margin:2px 0 0;">${p.scheme_name} <span style="color:#94a3b8;">•</span> ${p.product_type}</p>
+                      <p style="font-size:0.95rem;font-weight:700;color:#1e293b;margin:0;">${escHtml(p.bank_name)}</p>
+                      <p style="font-size:0.82rem;color:#475569;margin:2px 0 0;">${escHtml(p.scheme_name)} <span style="color:#94a3b8;">•</span> ${escHtml(p.product_type)}</p>
                     </div>
                     <div style="background:${colors.bg};border:1px solid ${colors.border};border-radius:50px;padding:4px 14px;display:flex;align-items:center;gap:4px;white-space:nowrap;">
                       <span style="font-size:1.1rem;font-weight:800;color:${colors.text};">${pct}%</span>
@@ -2237,19 +2239,19 @@ document.addEventListener('DOMContentLoaded', function () {
                   </div>
 
                   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0.5rem;margin-top:0.75rem;">
-                    ${p.loan_amt ? `<div style="background:#f8fafc;border-radius:8px;padding:6px 10px;"><div style="font-size:0.68rem;color:#94a3b8;font-weight:600;">MAX LOAN</div><div style="font-size:0.85rem;font-weight:700;color:#1e293b;">₹${(p.loan_amt/100000).toFixed(1)}L</div></div>` : ""}
-                    ${p.tenure ? `<div style="background:#f8fafc;border-radius:8px;padding:6px 10px;"><div style="font-size:0.68rem;color:#94a3b8;font-weight:600;">MAX TENURE</div><div style="font-size:0.85rem;font-weight:700;color:#1e293b;">${p.tenure} months</div></div>` : ""}
-                    ${p.cibil ? `<div style="background:#f8fafc;border-radius:8px;padding:6px 10px;"><div style="font-size:0.68rem;color:#94a3b8;font-weight:600;">MIN CIBIL</div><div style="font-size:0.85rem;font-weight:700;color:#1e293b;">${p.cibil}</div></div>` : ""}
-                    ${p.min_age && p.max_age ? `<div style="background:#f8fafc;border-radius:8px;padding:6px 10px;"><div style="font-size:0.68rem;color:#94a3b8;font-weight:600;">AGE RANGE</div><div style="font-size:0.85rem;font-weight:700;color:#1e293b;">${p.min_age}–${p.max_age} yrs</div></div>` : ""}
-                    ${p.ltv ? `<div style="background:#f8fafc;border-radius:8px;padding:6px 10px;"><div style="font-size:0.68rem;color:#94a3b8;font-weight:600;">LTV</div><div style="font-size:0.85rem;font-weight:700;color:#1e293b;">${p.ltv}%</div></div>` : ""}
-                    ${p.applicant ? `<div style="background:#f8fafc;border-radius:8px;padding:6px 10px;"><div style="font-size:0.68rem;color:#94a3b8;font-weight:600;">APPLICANT</div><div style="font-size:0.85rem;font-weight:700;color:#1e293b;">${p.applicant}</div></div>` : ""}
-                    ${p.ohp ? `<div style="background:#f8fafc;border-radius:8px;padding:6px 10px;"><div style="font-size:0.68rem;color:#94a3b8;font-weight:600;">OHP</div><div style="font-size:0.85rem;font-weight:700;color:#1e293b;">${p.ohp}</div></div>` : ""}
+                    ${p.loan_amt ? `<div style="background:#f8fafc;border-radius:8px;padding:6px 10px;"><div style="font-size:0.68rem;color:#94a3b8;font-weight:600;">MAX LOAN</div><div style="font-size:0.85rem;font-weight:700;color:#1e293b;">₹${(Number(p.loan_amt)/100000).toFixed(1)}L</div></div>` : ""}
+                    ${p.tenure ? `<div style="background:#f8fafc;border-radius:8px;padding:6px 10px;"><div style="font-size:0.68rem;color:#94a3b8;font-weight:600;">MAX TENURE</div><div style="font-size:0.85rem;font-weight:700;color:#1e293b;">${escHtml(p.tenure)} months</div></div>` : ""}
+                    ${p.cibil ? `<div style="background:#f8fafc;border-radius:8px;padding:6px 10px;"><div style="font-size:0.68rem;color:#94a3b8;font-weight:600;">MIN CIBIL</div><div style="font-size:0.85rem;font-weight:700;color:#1e293b;">${escHtml(p.cibil)}</div></div>` : ""}
+                    ${p.min_age && p.max_age ? `<div style="background:#f8fafc;border-radius:8px;padding:6px 10px;"><div style="font-size:0.68rem;color:#94a3b8;font-weight:600;">AGE RANGE</div><div style="font-size:0.85rem;font-weight:700;color:#1e293b;">${escHtml(p.min_age)}–${escHtml(p.max_age)} yrs</div></div>` : ""}
+                    ${p.ltv ? `<div style="background:#f8fafc;border-radius:8px;padding:6px 10px;"><div style="font-size:0.68rem;color:#94a3b8;font-weight:600;">LTV</div><div style="font-size:0.85rem;font-weight:700;color:#1e293b;">${escHtml(p.ltv)}%</div></div>` : ""}
+                    ${p.applicant ? `<div style="background:#f8fafc;border-radius:8px;padding:6px 10px;"><div style="font-size:0.68rem;color:#94a3b8;font-weight:600;">APPLICANT</div><div style="font-size:0.85rem;font-weight:700;color:#1e293b;">${escHtml(p.applicant)}</div></div>` : ""}
+                    ${p.ohp ? `<div style="background:#f8fafc;border-radius:8px;padding:6px 10px;"><div style="font-size:0.68rem;color:#94a3b8;font-weight:600;">OHP</div><div style="font-size:0.85rem;font-weight:700;color:#1e293b;">${escHtml(p.ohp)}</div></div>` : ""}
                   </div>
 
                   <details style="margin-top:0.65rem;">
                     <summary style="font-size:0.78rem;color:#7c3aed;cursor:pointer;font-weight:600;">View match details</summary>
                     <ul style="margin:0.5rem 0 0;padding-left:1.1rem;display:flex;flex-direction:column;gap:3px;">
-                      ${s.reasons.map(r => `<li style="font-size:0.78rem;color:#374151;">${r}</li>`).join("")}
+                      ${s.reasons.map(r => `<li style="font-size:0.78rem;color:#374151;">${escHtml(r)}</li>`).join("")}
                     </ul>
                   </details>
                 </div>`;

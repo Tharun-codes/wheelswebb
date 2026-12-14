@@ -4,6 +4,16 @@
   const requiresAdmin = document.documentElement.dataset.requireAdmin === "true";
   let verificationId = 0;
 
+  window.escapeHtml = function (value) {
+    if (value === null || value === undefined) return "";
+    return String(value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  };
+
   function redirect(path) {
     localStorage.removeItem("user");
     localStorage.removeItem("token");

@@ -314,10 +314,24 @@ function formatDate(ts) {
   return d.toLocaleString();
 }
 
+function escHtml(value) {
+  return window.escapeHtml
+    ? window.escapeHtml(value)
+    : String(value ?? "").replace(/[&<>"']/g, ch => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      "\"": "&quot;",
+      "'": "&#39;"
+    }[ch]));
+}
+
 function highlightText(text, searchTerm) {
-  if (!searchTerm) return text;
-  const regex = new RegExp(`(${searchTerm})`, 'gi');
-  return text.replace(regex, '<mark>$1</mark>');
+  const safeText = escHtml(text);
+  if (!searchTerm) return safeText;
+  const escapedTerm = escHtml(searchTerm).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const regex = new RegExp(`(${escapedTerm})`, 'gi');
+  return safeText.replace(regex, '<mark>$1</mark>');
 }
 
 function renderTable() {
@@ -427,11 +441,11 @@ function renderTable() {
       <td>${refNameMobile}</td>
       <td>${utrInfo}</td>
       <td>${loanStage}</td>
-      <td>${formatDate(lead.updatedAt || lead.createdAt)}</td>
+      <td>${escHtml(formatDate(lead.updatedAt || lead.createdAt))}</td>
       <td class="actions">
-        <a href="/used-car-loan.html?loanId=${loanId}&view=1" class="viewBtn">View</a>
-        <a href="/used-car-loan.html?loanId=${lead.loan_id}">Edit</a>
-        <button data-id="${lead.loan_id}" class="deleteBtn">Delete</button>
+        <a href="/used-car-loan.html?loanId=${encodeURIComponent(lead.loan_id || '')}&view=1" class="viewBtn">View</a>
+        <a href="/used-car-loan.html?loanId=${encodeURIComponent(lead.loan_id || '')}">Edit</a>
+        <button data-id="${escHtml(lead.loan_id || '')}" class="deleteBtn">Delete</button>
       </td>
     `;
     tbody.appendChild(tr);

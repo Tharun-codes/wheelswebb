@@ -152,6 +152,7 @@ async function loadDetailedProfile(role, userId) {
 
 function updateProfileFields(data, role) {
   console.log('Updating profile fields for role:', role, 'with data:', data);
+  const escHtml = window.escapeHtml || (v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c])));
   
   // Display profile information in the same format as User Management info function
   if (role === 'employee') {
@@ -159,70 +160,70 @@ function updateProfileFields(data, role) {
     const personalInfoHtml = `
       <div class="info-item">
         <label>Name:</label>
-        <span id="profileName">${data.first_name || '-'} ${data.last_name || ''}</span>
+        <span id="profileName">${escHtml(data.first_name || '-')} ${escHtml(data.last_name || '')}</span>
       </div>
       <div class="info-item" id="profileEmployeeIdRow" style="display: flex;">
         <label>Employee ID:</label>
-        <span id="profileEmployeeId">${data.employee_id || '-'}</span>
+        <span id="profileEmployeeId">${escHtml(data.employee_id || '-')}</span>
       </div>
       <div class="info-item">
         <label>DOB:</label>
-        <span id="profileDob">${data.dob ? new Date(data.dob).toLocaleDateString('en-IN') : '-'}</span>
+        <span id="profileDob">${data.dob ? escHtml(new Date(data.dob).toLocaleDateString('en-IN')) : '-'}</span>
       </div>
       <div class="info-item">
         <label>Joining Date:</label>
-        <span id="profileJoiningDate">${data.joining_date ? new Date(data.joining_date).toLocaleDateString('en-IN') : '-'}</span>
+        <span id="profileJoiningDate">${data.joining_date ? escHtml(new Date(data.joining_date).toLocaleDateString('en-IN')) : '-'}</span>
       </div>
       <div class="info-item">
         <label>PAN:</label>
-        <span id="profilePan">${data.pan_no || '-'}</span>
+        <span id="profilePan">${escHtml(data.pan_no || '-')}</span>
       </div>
       <div class="info-item">
         <label>Aadhar:</label>
-        <span id="profileAadhar">${data.aadhar_no || '-'}</span>
+        <span id="profileAadhar">${escHtml(data.aadhar_no || '-')}</span>
       </div>
       <div class="info-item">
         <label>Mobile:</label>
-        <span id="profileMobile">${data.mobile_no || '-'}</span>
+        <span id="profileMobile">${escHtml(data.mobile_no || '-')}</span>
       </div>
       <div class="info-item">
         <label>Father's Mobile:</label>
-        <span id="profileFatherMobile">${data.father_mobile_no || '-'}</span>
+        <span id="profileFatherMobile">${escHtml(data.father_mobile_no || '-')}</span>
       </div>
       <div class="info-item">
         <label>Mother's Mobile:</label>
-        <span id="profileMotherMobile">${data.mother_mobile_no || '-'}</span>
+        <span id="profileMotherMobile">${escHtml(data.mother_mobile_no || '-')}</span>
       </div>
       <div class="info-item">
         <label>Personal Email:</label>
-        <span id="profilePersonalEmail">${data.personal_email || '-'}</span>
+        <span id="profilePersonalEmail">${escHtml(data.personal_email || '-')}</span>
       </div>
       <div class="info-item">
         <label>Office Email:</label>
-        <span id="profileOfficeEmail">${data.office_email || '-'}</span>
+        <span id="profileOfficeEmail">${escHtml(data.office_email || '-')}</span>
       </div>
       <div class="info-item">
         <label>Location:</label>
-        <span id="profileLocation">${data.location || '-'}</span>
+        <span id="profileLocation">${escHtml(data.location || '-')}</span>
       </div>
     `;
     
     const bankInfoHtml = `
       <div class="info-item">
         <label>Bank Name:</label>
-        <span id="profileBankName">${data.bank_name || '-'}</span>
+        <span id="profileBankName">${escHtml(data.bank_name || '-')}</span>
       </div>
       <div class="info-item">
         <label>Account Number:</label>
-        <span id="profileAccountNo">${data.account_no || '-'}</span>
+        <span id="profileAccountNo">${escHtml(data.account_no || '-')}</span>
       </div>
       <div class="info-item">
         <label>IFSC:</label>
-        <span id="profileIfsc">${data.ifsc || '-'}</span>
+        <span id="profileIfsc">${escHtml(data.ifsc || '-')}</span>
       </div>
       <div class="info-item">
         <label>Branch:</label>
-        <span id="profileBankBranch">${data.bank_branch || '-'}</span>
+        <span id="profileBankBranch">${escHtml(data.bank_branch || '-')}</span>
       </div>
     `;
     
@@ -234,62 +235,62 @@ function updateProfileFields(data, role) {
     const personalInfoHtml = `
       <div class="info-item">
         <label>Name:</label>
-        <span id="profileName">${data.dealer_name || '-'}</span>
+        <span id="profileName">${escHtml(data.dealer_name || '-')}</span>
       </div>
       <div class="info-item" id="profileDealerCodeRow" style="display: flex;">
         <label>Dealer Code:</label>
-        <span id="profileDealerCode">${data.dealer_code || '-'}</span>
+        <span id="profileDealerCode">${escHtml(data.dealer_code || '-')}</span>
       </div>
       <div class="info-item">
         <label>DOB:</label>
-        <span id="profileDob">${data.dob ? new Date(data.dob).toLocaleDateString('en-IN') : '-'}</span>
+        <span id="profileDob">${data.dob ? escHtml(new Date(data.dob).toLocaleDateString('en-IN')) : '-'}</span>
       </div>
       <div class="info-item">
         <label>PAN:</label>
-        <span id="profilePan">${data.pan_no || '-'}</span>
+        <span id="profilePan">${escHtml(data.pan_no || '-')}</span>
       </div>
       <div class="info-item">
         <label>Aadhar:</label>
-        <span id="profileAadhar">${data.aadhar_no || '-'}</span>
+        <span id="profileAadhar">${escHtml(data.aadhar_no || '-')}</span>
       </div>
       <div class="info-item">
         <label>Mobile:</label>
-        <span id="profileMobile">${data.mobile_no || '-'}</span>
+        <span id="profileMobile">${escHtml(data.mobile_no || '-')}</span>
       </div>
       <div class="info-item">
         <label>Father's Mobile:</label>
-        <span id="profileFatherMobile">${data.father_mobile_no || '-'}</span>
+        <span id="profileFatherMobile">${escHtml(data.father_mobile_no || '-')}</span>
       </div>
       <div class="info-item">
         <label>Mother's Mobile:</label>
-        <span id="profileMotherMobile">${data.mother_mobile_no || '-'}</span>
+        <span id="profileMotherMobile">${escHtml(data.mother_mobile_no || '-')}</span>
       </div>
       <div class="info-item">
         <label>Email:</label>
-        <span id="profilePersonalEmail">${data.email || '-'}</span>
+        <span id="profilePersonalEmail">${escHtml(data.email || '-')}</span>
       </div>
       <div class="info-item">
         <label>Location:</label>
-        <span id="profileLocation">${data.location || '-'}</span>
+        <span id="profileLocation">${escHtml(data.location || '-')}</span>
       </div>
     `;
     
     const bankInfoHtml = `
       <div class="info-item">
         <label>Bank Name:</label>
-        <span id="profileBankName">${data.bank_name || '-'}</span>
+        <span id="profileBankName">${escHtml(data.bank_name || '-')}</span>
       </div>
       <div class="info-item">
         <label>Account Number:</label>
-        <span id="profileAccountNo">${data.account_no || '-'}</span>
+        <span id="profileAccountNo">${escHtml(data.account_no || '-')}</span>
       </div>
       <div class="info-item">
         <label>IFSC:</label>
-        <span id="profileIfsc">${data.ifsc || '-'}</span>
+        <span id="profileIfsc">${escHtml(data.ifsc || '-')}</span>
       </div>
       <div class="info-item">
         <label>Branch:</label>
-        <span id="profileBankBranch">${data.bank_branch || '-'}</span>
+        <span id="profileBankBranch">${escHtml(data.bank_branch || '-')}</span>
       </div>
     `;
     
@@ -301,70 +302,70 @@ function updateProfileFields(data, role) {
     const personalInfoHtml = `
       <div class="info-item">
         <label>Name:</label>
-        <span id="profileName">${data.first_name || '-'} ${data.last_name || ''}</span>
+        <span id="profileName">${escHtml(data.first_name || '-')} ${escHtml(data.last_name || '')}</span>
       </div>
       <div class="info-item" id="profileEmployeeIdRow" style="display: flex;">
         <label>Manager ID:</label>
-        <span id="profileEmployeeId">MGR${(data.id || '').toString().padStart(4, '0')}</span>
+        <span id="profileEmployeeId">MGR${escHtml((data.id || '').toString().padStart(4, '0'))}</span>
       </div>
       <div class="info-item">
         <label>DOB:</label>
-        <span id="profileDob">${data.dob ? new Date(data.dob).toLocaleDateString('en-IN') : '-'}</span>
+        <span id="profileDob">${data.dob ? escHtml(new Date(data.dob).toLocaleDateString('en-IN')) : '-'}</span>
       </div>
       <div class="info-item">
         <label>Joining Date:</label>
-        <span id="profileJoiningDate">${data.joining_date ? new Date(data.joining_date).toLocaleDateString('en-IN') : '-'}</span>
+        <span id="profileJoiningDate">${data.joining_date ? escHtml(new Date(data.joining_date).toLocaleDateString('en-IN')) : '-'}</span>
       </div>
       <div class="info-item">
         <label>PAN:</label>
-        <span id="profilePan">${data.pan || '-'}</span>
+        <span id="profilePan">${escHtml(data.pan || '-')}</span>
       </div>
       <div class="info-item">
         <label>Aadhar:</label>
-        <span id="profileAadhar">${data.aadhar || '-'}</span>
+        <span id="profileAadhar">${escHtml(data.aadhar || '-')}</span>
       </div>
       <div class="info-item">
         <label>Mobile:</label>
-        <span id="profileMobile">${data.mobile || '-'}</span>
+        <span id="profileMobile">${escHtml(data.mobile || '-')}</span>
       </div>
       <div class="info-item">
         <label>Father's Mobile:</label>
-        <span id="profileFatherMobile">${data.father_mobile_no || '-'}</span>
+        <span id="profileFatherMobile">${escHtml(data.father_mobile_no || '-')}</span>
       </div>
       <div class="info-item">
         <label>Mother's Mobile:</label>
-        <span id="profileMotherMobile">${data.mother_mobile_no || '-'}</span>
+        <span id="profileMotherMobile">${escHtml(data.mother_mobile_no || '-')}</span>
       </div>
       <div class="info-item">
         <label>Personal Email:</label>
-        <span id="profilePersonalEmail">${data.personal_email || '-'}</span>
+        <span id="profilePersonalEmail">${escHtml(data.personal_email || '-')}</span>
       </div>
       <div class="info-item">
         <label>Office Email:</label>
-        <span id="profileOfficeEmail">${data.office_email || '-'}</span>
+        <span id="profileOfficeEmail">${escHtml(data.office_email || '-')}</span>
       </div>
       <div class="info-item">
         <label>Location:</label>
-        <span id="profileLocation">${data.location || '-'}</span>
+        <span id="profileLocation">${escHtml(data.location || '-')}</span>
       </div>
     `;
     
     const bankInfoHtml = `
       <div class="info-item">
         <label>Bank Name:</label>
-        <span id="profileBankName">${data.bank_name || '-'}</span>
+        <span id="profileBankName">${escHtml(data.bank_name || '-')}</span>
       </div>
       <div class="info-item">
         <label>Account Number:</label>
-        <span id="profileAccountNo">${data.account_no || '-'}</span>
+        <span id="profileAccountNo">${escHtml(data.account_no || '-')}</span>
       </div>
       <div class="info-item">
         <label>IFSC:</label>
-        <span id="profileIfsc">${data.ifsc || '-'}</span>
+        <span id="profileIfsc">${escHtml(data.ifsc || '-')}</span>
       </div>
       <div class="info-item">
         <label>Branch:</label>
-        <span id="profileBankBranch">${data.bank_branch || '-'}</span>
+        <span id="profileBankBranch">${escHtml(data.bank_branch || '-')}</span>
       </div>
     `;
     

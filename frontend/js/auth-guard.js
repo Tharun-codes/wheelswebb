@@ -1,6 +1,5 @@
 (function () {
   const LOGIN_PATH = "/index.html";
-  const DASHBOARD_PATH = "/dashboard.html";
   const requiresAdmin = document.documentElement.dataset.requireAdmin === "true";
   let verificationId = 0;
 
@@ -34,7 +33,7 @@
       localStorage.setItem("user", JSON.stringify(user));
 
       if (requiresAdmin && user.role !== "admin") {
-        window.location.replace(DASHBOARD_PATH);
+        redirect(LOGIN_PATH);
         return;
       }
 

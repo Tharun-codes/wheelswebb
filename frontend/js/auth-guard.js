@@ -17,7 +17,7 @@
     try {
       const response = await fetch("/api/auth/session", {
         method: "GET",
-        credentials: "same-origin",
+        credentials: "include",
         cache: "no-store",
         headers: { "Accept": "application/json" }
       });
@@ -55,7 +55,7 @@
     try {
       const response = await fetch("/api/auth/logout", {
         method: "POST",
-        credentials: "same-origin",
+        credentials: "include",
         cache: "no-store"
       });
       if (!response.ok) throw new Error("The server could not end this session.");

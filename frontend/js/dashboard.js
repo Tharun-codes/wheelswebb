@@ -1,14 +1,13 @@
 const rawUser = localStorage.getItem("user");
-const user = JSON.parse(localStorage.getItem("user"));
+const user = JSON.parse(rawUser || "null") || {};
+
+if (!user.id) window.location.replace("/index.html");
 
 if (user.role !== "employee") {
   const dealerLeadBtn = document.getElementById("dealerLeadBtn");
   if (dealerLeadBtn) dealerLeadBtn.style.display = "none";
 }
 
-if (!user) {
-  window.location.href = "/index.html";
-}
 function openDealerLeads(){
   // open view cases page with dealer filter
   window.location.href = "/view-cases.html?dealerView=1";
@@ -74,11 +73,6 @@ if (user.role === "admin") {
   if (policyManagementMenu) policyManagementMenu.style.display = "none";
   if (tierManagementMenu) tierManagementMenu.style.display = "none";
   if (myKhataMenu) myKhataMenu.style.display = "none";
-}
-
-function logout() {
-  localStorage.removeItem("token");
-  window.location.href = "index.html";
 }
 
 // 🎯 NOTIFICATION SYSTEM

@@ -1,7 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-require-admin="true">
 
 <head>
+  <style id="auth-guard-style">body { display: none !important; }</style>
+  <script src="/js/auth-guard.js"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Tier Management | WheelsWeb</title>
@@ -278,6 +280,11 @@
       display: flex;
       justify-content: flex-end;
       gap: 8px;
+    }
+
+    .tier-form-actions .btn-primary:disabled {
+      cursor: not-allowed;
+      opacity: .55;
     }
 
     .tier-table-wrap {

@@ -57,9 +57,7 @@ function renderUsers(filter = "") {
 
 tr.innerHTML = `
   <td>${u.username}</td>
-  <td>
-    ${u.password ? `<span class="pw-text">••••••••</span><button type="button" class="pw-toggle" style="margin-left:8px">👁️</button>` : '••••••••'}
-  </td>
+  <td><span aria-label="Password stored securely">••••••••</span></td>
   <td>${formatRole(u.role)}</td>
   <td>
     <span class="status-pill ${statusClass}">
@@ -102,20 +100,6 @@ if (u.role === "manager" || u.role === "employee" || u.role === "dealer" || u.ro
 
 
 document.getElementById("closeInfoBtn")?.addEventListener("click", closeManagerInfo);
-
-    // attach password toggle handler when a toggle button exists
-    const pwToggle = tr.querySelector('.pw-toggle');
-    if (pwToggle) {
-      const pwText = tr.querySelector('.pw-text');
-      let revealed = false;
-      pwToggle.addEventListener('click', () => {
-        revealed = !revealed;
-        pwText.textContent = revealed ? (u.password || '') : '••••••••';
-        pwToggle.innerHTML = revealed ? '🙈' : '👁️';
-        pwToggle.title = revealed ? 'Hide password' : 'Show password';
-        pwToggle.setAttribute('aria-label', revealed ? 'Hide password' : 'Show password');
-      });
-    }
 
     const actionsTd = document.createElement("td");
 

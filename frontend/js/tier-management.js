@@ -139,23 +139,13 @@ function renderTierPanel() {
         </div>
         <select id="tierModel" multiple disabled hidden></select>
       </div>
-      <div class="tier-field">
-        <span class="tier-multi-label">VARIANT *</span>
-        <div class="tier-multi-select" id="tierVariantMulti">
-          <input class="tier-multi-search" type="search" placeholder="Search variants..." aria-label="Search variants">
-          <div class="tier-multi-actions">
-            <button type="button" data-multi-action="select-visible">Select visible</button>
-            <button type="button" data-multi-action="clear">Clear</button>
-          </div>
-          <div class="tier-multi-options" role="group" aria-label="Variants"></div>
-          <div class="tier-multi-selected" aria-live="polite"></div>
-        </div>
-        <select id="tierVariant" multiple disabled hidden></select>
+      <select id="tierVariant" multiple disabled hidden></select>
+      <div class="tier-status" id="tierFormStatus" role="status" aria-live="polite">
+        Choose a year, month, make, and model. Available variants are included automatically.
       </div>
-      <div class="tier-status" id="tierFormStatus" aria-live="polite"></div>
       <div class="tier-form-actions">
         <button type="button" class="action-btn" id="cancelTierButton">Cancel</button>
-        <button type="submit" class="btn-primary" id="saveTierButton">Save Tier</button>
+        <button type="submit" class="btn-primary" id="saveTierButton" disabled>Save Tier</button>
       </div>
     </form>
     <div id="tierEntries"><div class="tier-empty">Loading vehicles...</div></div>
@@ -172,12 +162,10 @@ function renderTierPanel() {
   document.getElementById("tierYear").addEventListener("change", loadMakes);
   document.getElementById("tierMonth").addEventListener("change", loadMakes);
   document.getElementById("tierMake").addEventListener("change", loadModels);
-  ["tierModelMulti", "tierVariantMulti"].forEach(id => {
-    const control = document.getElementById(id);
-    control.addEventListener("input", filterMultiOptions);
-    control.addEventListener("change", handleMultiSelectChange);
-    control.addEventListener("click", handleMultiSelectClick);
-  });
+  const modelControl = document.getElementById("tierModelMulti");
+  modelControl.addEventListener("input", filterMultiOptions);
+  modelControl.addEventListener("change", handleMultiSelectChange);
+  modelControl.addEventListener("click", handleMultiSelectClick);
   document.getElementById("tierForm").addEventListener("submit", saveTier);
   loadTierEntries();
 }
@@ -197,8 +185,15 @@ function closeTierForm() {
   document.getElementById("tierForm").hidden = true;
   resetSelect("tierMake", "Select year and month first");
   resetSelect("tierModel", "Select make first");
-  resetSelect("tierVariant", "Select model first");
+  resetVariants();
   document.getElementById("tierFormStatus").textContent = "";
+}
+
+function resetVariants() {
+  variantsRequestId += 1;
+  resetSelect("tierVariant", "Select model first");
+  const saveButton = document.getElementById("saveTierButton");
+  if (saveButton) saveButton.disabled = true;
 }
 
 function resetSelect(id, placeholder) {
@@ -298,12 +293,15 @@ function handleMultiSelectClick(event) {
 async function loadMakes() {
   const year = document.getElementById("tierYear").value;
   const month = document.getElementById("tierMonth").value;
+  const status = document.getElementById("tierFormStatus");
   resetSelect("tierMake", "Select year and month first");
   resetSelect("tierModel", "Select make first");
-  resetSelect("tierVariant", "Select model first");
-  if (!year || !month) return;
+  resetVariants();
+  if (!year || !month) {
+    status.textContent = "Select a manufacturing year and month to load makes.";
+    return;
+  }
 
-  const status = document.getElementById("tierFormStatus");
   status.textContent = "Loading makes...";
   try {
     const data = await fetchJson(`/api/ibb/makes?year=${year}&month=${month}`);
@@ -318,11 +316,14 @@ async function loadModels() {
   const year = document.getElementById("tierYear").value;
   const month = document.getElementById("tierMonth").value;
   const make = document.getElementById("tierMake").value;
-  resetSelect("tierModel", "Select make first");
-  resetSelect("tierVariant", "Select model first");
-  if (!year || !month || !make) return;
-
   const status = document.getElementById("tierFormStatus");
+  resetSelect("tierModel", "Select make first");
+  resetVariants();
+  if (!year || !month || !make) {
+    status.textContent = "Select a make to load available models.";
+    return;
+  }
+
   status.textContent = "Loading models...";
   try {
     const data = await fetchJson(`/api/ibb/models?year=${year}&month=${month}&make=${encodeURIComponent(make)}`);
@@ -335,7 +336,7 @@ async function loadModels() {
     );
     setSelectOptions("tierModel", availableModels.length ? "Select model" : "No models available", availableModels);
     status.textContent = availableModels.length
-      ? ""
+      ? "Select one or more models. Their available variants will be added automatically."
       : data.models.length
         ? "These models are already assigned to another tier."
         : "No models found for this make.";
@@ -352,10 +353,16 @@ async function loadVariants() {
     .map(option => option.value);
   const requestId = ++variantsRequestId;
   resetSelect("tierVariant", "Select model first");
-  if (!year || !month || !make || !models.length) return;
-
+  const saveButton = document.getElementById("saveTierButton");
   const status = document.getElementById("tierFormStatus");
-  status.textContent = "Loading variants...";
+  if (!year || !month || !make || !models.length) {
+    saveButton.disabled = true;
+    status.textContent = "Select one or more models to load their variants.";
+    return;
+  }
+
+  status.textContent = `Loading variants for ${models.length} selected model${models.length === 1 ? "" : "s"}...`;
+  saveButton.disabled = true;
   try {
     const responses = await Promise.all(models.map(model =>
       fetchJson(`/api/ibb/variants?year=${year}&month=${month}&make=${encodeURIComponent(make)}&model=${encodeURIComponent(model)}`)
@@ -380,12 +387,16 @@ async function loadVariants() {
       const [model, variant] = JSON.parse(value);
       return models.length === 1 ? variant : `${model} - ${variant}`;
     });
+    Array.from(document.getElementById("tierVariant").options)
+      .forEach(option => { option.selected = true; });
     status.textContent = availableVariants.length
-      ? ""
+      ? `${availableVariants.length} variant${availableVariants.length === 1 ? "" : "s"} ready to add to ${selectedTier}.`
       : "These variants are already assigned or unavailable.";
+    saveButton.disabled = !availableVariants.length;
   } catch (error) {
     if (requestId !== variantsRequestId) return;
     status.textContent = `Unable to load variants: ${error.message}`;
+    saveButton.disabled = true;
   }
 }
 
@@ -538,12 +549,17 @@ async function saveTier(event) {
 
   if (!selectedModels.length || !selectedVariants.length) {
     document.getElementById("tierFormStatus").textContent =
-      "Select at least one model and one variant.";
+      "Select a model and wait for its variants to load.";
     return;
   }
 
   const button = document.getElementById("saveTierButton");
+  const status = document.getElementById("tierFormStatus");
+  let saved = false;
   button.disabled = true;
+  button.textContent = "Saving...";
+  button.setAttribute("aria-busy", "true");
+  status.textContent = `Saving ${selectedVariants.length} variant${selectedVariants.length === 1 ? "" : "s"} to ${selectedTier}...`;
   try {
     await fetchJson("/api/tiers", {
       method: "POST",
@@ -557,14 +573,17 @@ async function saveTier(event) {
         vehicles: selectedVariants.map(([model, variant]) => ({ model, variant }))
       })
     });
+    saved = true;
     showToast(`${selectedVariants.length} vehicle${selectedVariants.length === 1 ? "" : "s"} saved to ` + selectedTier);
     closeTierForm();
     await loadTierEntries();
   } catch (error) {
     console.error("Failed to save tier vehicle:", error);
-    document.getElementById("tierFormStatus").textContent = error.message;
+    status.textContent = error.message;
   } finally {
-    button.disabled = false;
+    button.textContent = "Save Tier";
+    button.removeAttribute("aria-busy");
+    button.disabled = saved || form.hidden;
   }
 }
 

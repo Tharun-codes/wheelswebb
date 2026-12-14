@@ -3,6 +3,8 @@ const express = require("express");
 const path = require("path");
 
 const cors = require("cors");
+const crypto = require("crypto");
+const { promisify } = require("util");
 
 require("dotenv").config();
 
@@ -13,18 +15,261 @@ const pool = require("./db");
 
 
 const app = express();
-
-app.use(cors());
-
+const allowedOrigins = (process.env.CORS_ORIGINS || "")
+  .split(",")
+  .map(origin => origin.trim())
+  .filter(Boolean);
+app.use(cors({
+  origin(origin, callback) {
+    callback(null, !origin || allowedOrigins.includes(origin));
+  },
+  credentials: true
+}));
 app.use(express.json());
 
-
-
-// Serve frontend static files
-
 const FRONTEND_PATH = path.join(__dirname, "../frontend");
+const scryptAsync = promisify(crypto.scrypt);
+const SESSION_COOKIE = "wheelsweb_session";
+const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
+const SESSION_TABLE_READY = { promise: null };
+const ADMIN_ONLY_PAGES = new Set([
+  "/admin-users.html",
+  "/assign-employees.html",
+  "/bank-management.html",
+  "/policy-management.html",
+  "/tier-management.html"
+]);
 
-app.use(express.static(FRONTEND_PATH));
+function hashSessionToken(token) {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
+
+function getSessionToken(req) {
+  const cookies = (req.headers.cookie || "").split(";");
+  const cookie = cookies.map(value => value.trim())
+    .find(value => value.startsWith(`${SESSION_COOKIE}=`));
+  return cookie ? cookie.slice(SESSION_COOKIE.length + 1) : null;
+}
+
+function setSessionCookie(req, res, token, maxAgeSeconds) {
+  const attributes = [
+    `${SESSION_COOKIE}=${token || ""}`,
+    "Path=/",
+    "HttpOnly",
+    "SameSite=Lax",
+    `Max-Age=${maxAgeSeconds}`
+  ];
+  if (process.env.NODE_ENV === "production" || process.env.VERCEL === "1") {
+    attributes.push("Secure");
+  }
+  res.setHeader("Set-Cookie", attributes.join("; "));
+}
+
+function ensureSessionTable() {
+  if (!SESSION_TABLE_READY.promise) {
+    SESSION_TABLE_READY.promise = pool.query(`
+      CREATE TABLE IF NOT EXISTS auth_sessions (
+        token_hash CHAR(64) PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        expires_at TIMESTAMPTZ NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `).then(() => pool.query(
+      "CREATE INDEX IF NOT EXISTS auth_sessions_expires_at_idx ON auth_sessions (expires_at)"
+    )).catch(error => {
+      SESSION_TABLE_READY.promise = null;
+      throw error;
+    });
+  }
+  return SESSION_TABLE_READY.promise;
+}
+
+async function hashPassword(password) {
+  const salt = crypto.randomBytes(16);
+  const derivedKey = await scryptAsync(password, salt, 64, { N: 16384, r: 8, p: 1 });
+  return `$scrypt$${salt.toString("hex")}$${derivedKey.toString("hex")}`;
+}
+
+async function verifyPassword(password, storedPassword) {
+  const match = /^\$scrypt\$([a-f0-9]{32})\$([a-f0-9]{128})$/i.exec(storedPassword || "");
+  if (!match) return { valid: storedPassword === password, needsUpgrade: true };
+
+  const salt = Buffer.from(match[1], "hex");
+  const expected = Buffer.from(match[2], "hex");
+  const actual = await scryptAsync(password, salt, expected.length, { N: 16384, r: 8, p: 1 });
+  return { valid: crypto.timingSafeEqual(actual, expected), needsUpgrade: false };
+}
+
+async function getAuthenticatedUser(req) {
+  const token = getSessionToken(req);
+  if (!token || !/^[a-f0-9]{64}$/i.test(token)) return null;
+
+  await ensureSessionTable();
+  const { rows } = await pool.query(`
+    SELECT u.id, u.username, u.role
+    FROM auth_sessions s
+    JOIN users u ON u.id = s.user_id
+    WHERE s.token_hash = $1
+      AND s.expires_at > NOW()
+      AND u.status = 'active'
+      AND u.deleted_at IS NULL
+  `, [hashSessionToken(token)]);
+  if (!rows.length) return null;
+  return { id: Number(rows[0].id), username: rows[0].username, role: rows[0].role };
+}
+
+async function canViewUserProfile(viewer, targetUserId) {
+  if (viewer.role === "admin" || Number(viewer.id) === Number(targetUserId)) return true;
+  if (viewer.role === "employee") {
+    const { rows } = await pool.query(
+      "SELECT 1 FROM employee_dealers WHERE employee_id = $1 AND dealer_id = $2 LIMIT 1",
+      [viewer.id, targetUserId]
+    );
+    return rows.length > 0;
+  }
+  if (viewer.role === "manager") {
+    const { rows } = await pool.query(`
+      SELECT 1
+      FROM manager_employees me
+      WHERE me.manager_id = $1 AND me.employee_id = $2
+      UNION
+      SELECT 1
+      FROM manager_employees me
+      JOIN employee_dealers ed ON ed.employee_id = me.employee_id
+      WHERE me.manager_id = $1 AND ed.dealer_id = $2
+      LIMIT 1
+    `, [viewer.id, targetUserId]);
+    return rows.length > 0;
+  }
+  return false;
+}
+
+async function canAccessLead(viewer, lead) {
+  if (viewer.role === "admin" || Number(lead.created_by) === Number(viewer.id)) return true;
+
+  const leadData = typeof lead.data === "string"
+    ? JSON.parse(lead.data || "{}")
+    : (lead.data || {});
+  if (String(leadData.assignedTo || "") === String(viewer.id)) return true;
+
+  if (viewer.role === "employee") {
+    const { rows } = await pool.query(
+      "SELECT 1 FROM employee_dealers WHERE employee_id = $1 AND dealer_id = $2 LIMIT 1",
+      [viewer.id, lead.created_by]
+    );
+    return rows.length > 0;
+  }
+  if (viewer.role === "manager") {
+    const { rows } = await pool.query(`
+      SELECT 1
+      FROM manager_employees me
+      WHERE me.manager_id = $1 AND me.employee_id = $2
+      UNION
+      SELECT 1
+      FROM manager_employees me
+      JOIN employee_dealers ed ON ed.employee_id = me.employee_id
+      WHERE me.manager_id = $1 AND ed.dealer_id = $2
+      LIMIT 1
+    `, [viewer.id, lead.created_by]);
+    return rows.length > 0;
+  }
+  return false;
+}
+
+function requiresAdmin(req) {
+  const { method, path: requestPath } = req;
+  if (requestPath.startsWith("/api/admin/")) return true;
+  if (requestPath === "/api/tiers" || requestPath.startsWith("/api/tiers/")) return true;
+  if (/^\/api\/(?:policies|policy-fields)(?:\/|$)/.test(requestPath) &&
+      method !== "GET") return true;
+  if (requestPath === "/api/banks" || /^\/api\/banks\/\d+$/.test(requestPath)) {
+    return method !== "GET";
+  }
+  if ((requestPath === "/api/users" || /^\/api\/users\/\d+$/.test(requestPath)) &&
+      ["POST", "DELETE"].includes(method)) return true;
+  if (requestPath === "/api/users" && method === "GET") return true;
+  const userRecord = /^\/api\/users\/(\d+)$/.exec(requestPath);
+  if (userRecord && method === "GET") {
+    return false;
+  }
+  return false;
+}
+
+app.use(async (req, res, next) => {
+  if (!req.path.startsWith("/api/")) return next();
+
+  res.setHeader("Cache-Control", "private, no-store");
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) {
+    const origin = req.get("origin");
+    const forwardedProtocol = req.get("x-forwarded-proto");
+    const protocol = forwardedProtocol ? forwardedProtocol.split(",")[0].trim() : req.protocol;
+    const host = req.get("x-forwarded-host") || req.get("host");
+    const expectedOrigin = `${protocol}://${host}`;
+    if (origin && origin !== expectedOrigin && !allowedOrigins.includes(origin)) {
+      return res.status(403).json({ error: "Request origin is not allowed" });
+    }
+  }
+  if (req.path === "/api/login" || req.path === "/api/auth/logout") return next();
+
+  try {
+    const user = await getAuthenticatedUser(req);
+    if (!user) return res.status(401).json({ error: "Authentication required" });
+    req.authUser = user;
+    req.headers["x-admin-id"] = String(user.id);
+    req.headers["x-user-id"] = String(user.id);
+    req.headers["x-dealer-id"] = String(user.id);
+    req.headers["x-user-role"] = user.role;
+
+    if (requiresAdmin(req) && user.role !== "admin") {
+      return res.status(403).json({ error: "Admin access only" });
+    }
+
+    const userRecord = /^\/api\/users\/(\d+)$/.exec(req.path);
+    if (userRecord && req.method === "GET" &&
+        user.role !== "admin" && Number(userRecord[1]) !== user.id) {
+      return res.status(403).json({ error: "You may only access your own account" });
+    }
+
+    const profileRoute = /^\/api\/user\/(?:manager|employee|dealer)-info\/(\d+)$/.exec(req.path);
+    if (profileRoute && !(await canViewUserProfile(user, Number(profileRoute[1])))) {
+      return res.status(403).json({ error: "You may not access this profile" });
+    }
+    next();
+  } catch (error) {
+    console.error("API authentication error:", error);
+    res.status(503).json({ error: "Unable to verify authentication" });
+  }
+});
+
+app.use(async (req, res, next) => {
+  const requestedPage = req.path.toLowerCase();
+  if (path.extname(requestedPage) !== ".html" || requestedPage === "/index.html") {
+    return next();
+  }
+
+  try {
+    res.setHeader("Cache-Control", "private, no-store");
+    const user = await getAuthenticatedUser(req);
+    if (!user) return res.redirect(302, "/index.html");
+    if (ADMIN_ONLY_PAGES.has(requestedPage) && user.role !== "admin") {
+      return res.redirect(302, "/dashboard.html");
+    }
+    req.authUser = user;
+    next();
+  } catch (error) {
+    console.error("Protected page authentication error:", error);
+    res.status(503).send("Unable to verify authentication");
+  }
+});
+
+// Serve frontend files only after protected-page checks.
+app.use(express.static(FRONTEND_PATH, { setHeaders: (res, filePath) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  if (path.extname(filePath).toLowerCase() === ".html" &&
+      `/${path.basename(filePath).toLowerCase()}` !== "/index.html") {
+    res.setHeader("Cache-Control", "private, no-store");
+  }
+} }));
 
 
 
@@ -99,7 +344,7 @@ function generateLoanId() {
 app.get("/api/dashboard/:role/:userId", async (req, res) => {
   try {
 
-    const { role, userId } = req.params;
+    const { role, id: userId } = req.authUser;
     const { start, end, product } = req.query;
 
     const uid = Number(userId);
@@ -218,6 +463,9 @@ app.get("/api/dashboard/:role/:userId", async (req, res) => {
       `;
 
     }
+    else {
+      return res.status(403).json({ error: "Unsupported account role" });
+    }
 
     const { rows } = await pool.query(query, params);
 
@@ -235,28 +483,54 @@ app.get("/api/dashboard/:role/:userId", async (req, res) => {
 app.get("/api/dashboard/:role/:userId/business-type", async (req, res) => {
   try {
 
+    const { role, id: userId } = req.authUser;
     const { start, end, product } = req.query;
 
     let params = [];
-    let filters = "";
+    let accessFilter = "";
+    if (role === "admin") {
+      accessFilter = "";
+    } else if (role === "manager") {
+      params.push(userId);
+      accessFilter = `AND (
+        created_by = $1
+        OR created_by IN (SELECT employee_id FROM manager_employees WHERE manager_id = $1)
+        OR created_by IN (
+          SELECT dealer_id FROM employee_dealers
+          WHERE employee_id IN (SELECT employee_id FROM manager_employees WHERE manager_id = $1)
+        )
+      )`;
+    } else if (role === "employee") {
+      params.push(userId);
+      accessFilter = `AND (
+        created_by = $1
+        OR created_by IN (SELECT dealer_id FROM employee_dealers WHERE employee_id = $1)
+      )`;
+    } else if (role === "dealer") {
+      params.push(userId);
+      accessFilter = "AND created_by = $1";
+    } else {
+      return res.status(403).json({ error: "Unsupported account role" });
+    }
 
+    let filters = "";
     if (product) {
       params.push(product);
-      filters += ` AND loan_type = $${params.length}`;
+      filters += `AND loan_type = $${params.length}`;
     }
 
     if (start && end) {
       params.push(start);
       params.push(end);
-      filters += ` AND created_at::date BETWEEN $${params.length - 1} AND $${params.length}`;
+      filters += `AND created_at::date BETWEEN $${params.length - 1} AND $${params.length}`;
     }
 
     const { rows } = await pool.query(
       `
       SELECT loan_type, COUNT(*) AS count
       FROM leads
-      WHERE stage='Disbursed'
-      ${filters}
+      WHERE stage='Disbursed' ${accessFilter}
+      ${filters ? ` ${filters}` : ""}
       GROUP BY loan_type
       ORDER BY count DESC
       `,
@@ -277,17 +551,7 @@ app.get("/api/dashboard/:role/:userId/best-employee", async (req, res) => {
 
   try {
 
-    const { role, userId } = req.params;
-
-    const uid = Number(userId);
-
-
-
-    if (!uid || Number.isNaN(uid)) {
-
-      return res.status(400).json({ error: "Invalid userId" });
-
-    }
+    const { role, id: uid } = req.authUser;
 
 
 
@@ -625,7 +889,12 @@ app.get("/api/manager/stats", async (req, res) => {
 
   try {
 
-    const { managerId } = req.query;
+    if (!["manager", "admin"].includes(req.authUser.role)) {
+      return res.status(403).json({ error: "Manager access required" });
+    }
+    const managerId = req.authUser.role === "admin" && req.query.managerId
+      ? Number(req.query.managerId)
+      : req.authUser.id;
 
 
 
@@ -673,34 +942,49 @@ app.get("/api/manager/stats", async (req, res) => {
 
 
 
-// ----------------- Auth (temporary) -----------------
+// ----------------- Authentication -----------------
 
 app.post("/api/login", async (req, res) => {
 
   try {
 
-    const { username, password } = req.body;
-
-
+    const { username, password } = req.body || {};
+    if (typeof username !== "string" || typeof password !== "string" ||
+        !username.trim() || !password) {
+      return res.status(400).json({ error: "Username and password are required" });
+    }
 
     const { rows } = await pool.query(
-
-      `SELECT id, username, role, status FROM users WHERE username=$1 AND password=$2 AND status='active' AND deleted_at IS NULL`,
-
-      [username, password]
-
+      `SELECT id, username, role, password
+       FROM users
+       WHERE username = $1 AND status = 'active' AND deleted_at IS NULL`,
+      [username.trim()]
     );
-
-
-
     if (!rows.length) return res.status(401).json({ error: "Invalid credentials or account disabled" });
 
+    const passwordCheck = await verifyPassword(password, rows[0].password);
+    if (!passwordCheck.valid) {
+      return res.status(401).json({ error: "Invalid credentials or account disabled" });
+    }
 
+    if (passwordCheck.needsUpgrade) {
+      const passwordHash = await hashPassword(password);
+      await pool.query(
+        "UPDATE users SET password = $1 WHERE id = $2 AND password = $3",
+        [passwordHash, rows[0].id, rows[0].password]
+      );
+    }
 
     await pool.query("UPDATE users SET last_login = NOW() WHERE id = $1", [rows[0].id]);
-
-
-
+    await ensureSessionTable();
+    const token = crypto.randomBytes(32).toString("hex");
+    const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
+    await pool.query(
+      "INSERT INTO auth_sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)",
+      [hashSessionToken(token), rows[0].id, expiresAt]
+    );
+    setSessionCookie(req, res, token, SESSION_TTL_MS / 1000);
+    res.setHeader("Cache-Control", "no-store");
     res.json({ id: rows[0].id, username: rows[0].username, role: rows[0].role });
 
   } catch (err) {
@@ -713,7 +997,26 @@ app.post("/api/login", async (req, res) => {
 
 });
 
+app.get("/api/auth/session", (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.json(req.authUser);
+});
 
+app.post("/api/auth/logout", async (req, res) => {
+  try {
+    const token = getSessionToken(req);
+    if (token && /^[a-f0-9]{64}$/i.test(token)) {
+      await ensureSessionTable();
+      await pool.query("DELETE FROM auth_sessions WHERE token_hash = $1", [hashSessionToken(token)]);
+    }
+    setSessionCookie(req, res, "", 0);
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Logout error:", error);
+    res.status(500).json({ error: "Logout failed" });
+  }
+});
 
 // ----------------- Loan ID -----------------
 
@@ -731,9 +1034,16 @@ app.post("/api/users", async (req, res) => {
 
   try {
 
-    const { username, password } = req.body;
-
-    await pool.query("INSERT INTO users (username, password, role) VALUES ($1,$2,'employee')", [username, password]);
+    const { username, password } = req.body || {};
+    if (typeof username !== "string" || !username.trim() ||
+        typeof password !== "string" || !password) {
+      return res.status(400).json({ error: "Username and password are required" });
+    }
+    const passwordHash = await hashPassword(password);
+    await pool.query(
+      "INSERT INTO users (username, password, role) VALUES ($1,$2,'employee')",
+      [username.trim(), passwordHash]
+    );
 
     res.json({ success: true });
 
@@ -754,7 +1064,8 @@ app.delete("/api/users/:id", async (req, res) => {
   try {
 
     await pool.query("UPDATE users SET deleted_at = NOW(), status = 'inactive' WHERE id=$1", [req.params.id]);
-
+    await ensureSessionTable();
+    await pool.query("DELETE FROM auth_sessions WHERE user_id = $1", [req.params.id]);
     res.json({ success: true });
 
   } catch (err) {
@@ -861,25 +1172,11 @@ app.post("/api/leads", async (req, res) => {
 
   try {
 
-    const userId = Number(req.body.userId);
-
-
-
-    // HARD VALIDATION - Never allow NULL created_by
-
-    if (!userId || isNaN(userId)) {
-
-      console.error("INVALID userId:", req.body.userId);
-
-      return res.status(400).json({
-
-        success: false,
-
-        error: "Valid userId required"
-
-      });
-
+    if (!req.body || typeof req.body !== "object" || Array.isArray(req.body)) {
+      return res.status(400).json({ success: false, error: "Lead details are required" });
     }
+    const userId = Number(req.authUser.id);
+    const role = req.authUser.role;
 
 
 
@@ -890,24 +1187,19 @@ app.post("/api/leads", async (req, res) => {
     console.log("CREATING LEAD:", {
 
       loanId,
-
       userId,
-
-      role: req.body.role,
-
+      role,
       loanType: req.body.loanType,
-
       stage: req.body.loanStage || "Lead"
-
     });
 
 
 
     // 🎯 DEALER LEAD ASSIGNMENT: Auto-assign dealer leads to employees/managers
 
-    let leadData = req.body;
-
-    if (req.body.role === 'dealer') {
+    let leadData = { ...req.body, userId, role };
+    if (role !== "dealer" && role !== "admin") delete leadData.assignedTo;
+    if (role === 'dealer') {
 
       try {
 
@@ -1180,6 +1472,9 @@ app.get("/api/leads/:loanId", async (req, res) => {
     const { loanId } = req.params;
     const result = await pool.query("SELECT * FROM leads WHERE loan_id = $1", [loanId]);
     if (!result.rows.length) return res.status(404).json({ success: false });
+    if (!(await canAccessLead(req.authUser, result.rows[0]))) {
+      return res.status(404).json({ success: false });
+    }
     res.json(result.rows[0]);
   } catch (err) {
     console.error("Get lead error:", err);
@@ -1238,8 +1533,27 @@ app.put("/api/leads/:loanId", async (req, res) => {
   try {
 
     const { loanId } = req.params;
-
-    await pool.query(`UPDATE leads SET stage = $1, data = $2 WHERE loan_id = $3`, [req.body.loanStage || "Lead", req.body, loanId]);
+    const existing = await pool.query("SELECT * FROM leads WHERE loan_id = $1", [loanId]);
+    if (!existing.rows.length || !(await canAccessLead(req.authUser, existing.rows[0]))) {
+      return res.status(404).json({ success: false, error: "Lead not found" });
+    }
+    const leadData = {
+      ...(existing.rows[0].data || {}),
+      ...req.body,
+      userId: existing.rows[0].created_by,
+      role: (existing.rows[0].data || {}).role || req.authUser.role
+    };
+    if (req.authUser.role !== "admin") {
+      if (existing.rows[0].data?.assignedTo) {
+        leadData.assignedTo = existing.rows[0].data.assignedTo;
+      } else {
+        delete leadData.assignedTo;
+      }
+    }
+    await pool.query(
+      "UPDATE leads SET stage = $1, data = $2 WHERE loan_id = $3",
+      [req.body.loanStage || "Lead", leadData, loanId]
+    );
 
     res.json({ success: true });
 
@@ -1259,17 +1573,8 @@ app.get("/api/leads", async (req, res) => {
 
   try {
 
-    const userId = Number(req.query.userId);
-
-    const role = req.query.role;
-
-
-
-    if (!userId || !role) {
-
-      return res.status(400).json({ error: "userId and role required" });
-
-    }
+    const userId = Number(req.authUser.id);
+    const role = req.authUser.role;
 
 
 
@@ -1309,9 +1614,12 @@ FROM leads l
 
 LEFT JOIN users u ON u.id = l.created_by
 
-
+WHERE ($1::INTEGER IS NULL OR l.created_by = $1)
+ORDER BY l.created_at DESC
 
       `;
+      const requestedUserId = req.query.viewUser;
+      params = [requestedUserId && /^\d+$/.test(requestedUserId) ? Number(requestedUserId) : null];
 
     }
 
@@ -1354,9 +1662,7 @@ LEFT JOIN users u ON u.id = l.created_by
 
 
       OR l.created_by IN (
-
         SELECT dealer_id
-
         FROM employee_dealers
 
         WHERE employee_id IN (
@@ -1366,10 +1672,9 @@ LEFT JOIN users u ON u.id = l.created_by
           FROM manager_employees
 
           WHERE manager_id = $1
-
         )
-
       )
+      OR l.data->>'assignedTo' = $1::text
 
     ORDER BY l.created_at DESC
 
@@ -1404,14 +1709,11 @@ LEFT JOIN users u ON u.id = l.created_by
           -- dealer leads assigned to employee
 
           OR created_by IN (
-
             SELECT dealer_id
-
             FROM employee_dealers
-
             WHERE employee_id = $1
-
           )
+          OR data->>'assignedTo' = $1::text
 
         ORDER BY created_at DESC
 
@@ -1450,6 +1752,9 @@ LEFT JOIN users u ON u.id = l.created_by
       params = [userId];
     }
 
+    else {
+      return res.status(403).json({ error: "Unsupported account role" });
+    }
 
     const { rows } = await pool.query(query, params);
 
@@ -1502,7 +1807,10 @@ app.delete("/api/leads/:loanId", async (req, res) => {
   try {
 
     const { loanId } = req.params;
-
+    const existing = await pool.query("SELECT * FROM leads WHERE loan_id = $1", [loanId]);
+    if (!existing.rows.length || !(await canAccessLead(req.authUser, existing.rows[0]))) {
+      return res.status(404).json({ success: false, error: 'Not found' });
+    }
     const result = await pool.query("DELETE FROM leads WHERE loan_id = $1", [loanId]);
 
     if (result.rowCount === 0) return res.status(404).json({ success: false, error: 'Not found' });
@@ -1597,8 +1905,6 @@ SELECT
 
   u.username,
 
-  u.password,
-
   u.role,
 
   u.status,
@@ -1676,8 +1982,6 @@ ORDER BY u.id DESC;
 app.post("/api/admin/users", async (req, res) => {
 
   try {
-
-    console.log("ADMIN CREATE USER:", req.body);
 
     const { username, password, role, profile, employeeProfile, rtoProfile } = req.body;
 
@@ -1810,6 +2114,7 @@ app.post("/api/admin/users", async (req, res) => {
 
 
     // Insert user
+    const passwordHash = await hashPassword(password);
 
     const userRes = await pool.query(
 
@@ -1819,7 +2124,7 @@ app.post("/api/admin/users", async (req, res) => {
 
        RETURNING id`,
 
-      [username, password, roleNormalized]
+      [username, passwordHash, roleNormalized]
 
     );
 
@@ -2254,12 +2559,13 @@ app.patch("/api/admin/users/:id", async (req, res) => {
     // Update username, and password if provided
 
     if (password && password.trim()) {
+      const passwordHash = await hashPassword(password.trim());
 
       await pool.query(
 
         "UPDATE users SET username = $1, password = $2 WHERE id = $3",
 
-        [username, password.trim(), userId]
+        [username, passwordHash, userId]
 
       );
 
@@ -2273,6 +2579,10 @@ app.patch("/api/admin/users/:id", async (req, res) => {
 
       );
 
+    }
+    if (password && password.trim()) {
+      await ensureSessionTable();
+      await pool.query("DELETE FROM auth_sessions WHERE user_id = $1", [userId]);
     }
 
 
@@ -3214,7 +3524,8 @@ app.delete("/api/admin/users/:id", async (req, res) => {
     // Soft delete the user
 
     await pool.query("UPDATE users SET deleted_at = NOW(), status = 'inactive' WHERE id = $1", [userId]);
-
+    await ensureSessionTable();
+    await pool.query("DELETE FROM auth_sessions WHERE user_id = $1", [userId]);
     res.json({ success: true });
 
   } catch (err) {
@@ -3264,7 +3575,10 @@ app.patch("/api/admin/users/:id/status", async (req, res) => {
 
 
     await pool.query("UPDATE users SET status = $1 WHERE id = $2", [status, userId]);
-
+    if (status !== "active") {
+      await ensureSessionTable();
+      await pool.query("DELETE FROM auth_sessions WHERE user_id = $1", [userId]);
+    }
     res.json({ success: true });
 
   } catch (err) {
@@ -4459,9 +4773,10 @@ app.get("/api/all-users", async (req, res) => {
       FROM users u
       LEFT JOIN dealer_profiles dp ON dp.user_id = u.id
       WHERE u.deleted_at IS NULL AND u.status = 'active'
+        AND ($1 = 'admin' OR u.role = 'dealer')
       ORDER BY u.username
 
-    `);
+    `, [req.authUser.role]);
 
 
 
@@ -5024,11 +5339,7 @@ app.get("/api/user/manager-info/:id", async (req, res) => {
 // Get user conversations
 app.get("/api/messages", async (req, res) => {
   try {
-    const { userId } = req.query;
-
-    if (!userId) {
-      return res.status(400).json({ error: "User ID is required" });
-    }
+    const userId = req.authUser.id;
 
     // Get conversations where user is either sender or receiver
     const { rows } = await pool.query(`
@@ -5074,10 +5385,21 @@ app.get("/api/messages", async (req, res) => {
 // Send new message
 app.post("/api/messages", async (req, res) => {
   try {
-    const { senderId, receiverIds, message, type } = req.body;
+    const { receiverIds, message, type } = req.body || {};
+    const senderId = req.authUser.id;
 
-    if (!senderId || !receiverIds || !message) {
+    if (!Array.isArray(receiverIds) || !receiverIds.length ||
+        receiverIds.some(id => !Number.isInteger(Number(id)) || Number(id) <= 0) ||
+        typeof message !== "string" || !message.trim()) {
       return res.status(400).json({ error: "Missing required fields" });
+    }
+    const normalizedReceiverIds = [...new Set(receiverIds.map(Number))];
+    const activeReceivers = await pool.query(
+      "SELECT id FROM users WHERE id = ANY($1::integer[]) AND status = 'active' AND deleted_at IS NULL",
+      [normalizedReceiverIds]
+    );
+    if (activeReceivers.rows.length !== normalizedReceiverIds.length) {
+      return res.status(400).json({ error: "One or more recipients are unavailable" });
     }
 
     // Insert message into database
@@ -5085,10 +5407,10 @@ app.post("/api/messages", async (req, res) => {
       INSERT INTO messages (sender_id, receiver_ids, message, type)
       VALUES ($1, $2, $3, $4)
       RETURNING *
-    `, [senderId, JSON.stringify(receiverIds), message, type || 'individual']);
+    `, [senderId, JSON.stringify(normalizedReceiverIds), message.trim(), type || 'individual']);
 
     // Create read receipts for sender
-    for (const receiverId of receiverIds) {
+    for (const receiverId of normalizedReceiverIds) {
       await pool.query(`
         INSERT INTO message_reads (message_id, user_id)
         VALUES ($1, $2)
@@ -5119,6 +5441,10 @@ app.post("/api/messages", async (req, res) => {
 app.get("/api/conversations/:userId1/:userId2", async (req, res) => {
   try {
     const { userId1, userId2 } = req.params;
+    const authenticatedId = String(req.authUser.id);
+    if (userId1 !== authenticatedId && userId2 !== authenticatedId) {
+      return res.status(403).json({ error: "You may only access your own conversations" });
+    }
 
     const { rows } = await pool.query(`
       SELECT 

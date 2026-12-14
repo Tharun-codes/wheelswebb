@@ -1,9 +1,9 @@
 // Profile page JavaScript - works exactly like User Management info function
 const rawUser = localStorage.getItem("user");
-const user = JSON.parse(localStorage.getItem("user"));
+const user = JSON.parse(localStorage.getItem("user") || "null") || {};
 
-if (!user) {
-  window.location.href = "/index.html";
+if (!user.id) {
+  window.location.replace("/index.html");
 }
 
 // Hide admin navigation options for non-admin users
@@ -49,11 +49,6 @@ if (user.role !== "employee") {
 function openDealerLeads(){
   // open view cases page with dealer filter
   window.location.href = "/view-cases.html?dealerView=1";
-}
-
-function logout() {
-  localStorage.removeItem("user");
-  window.location.href = "/index.html";
 }
 
 // Load user profile data - same as User Management info function

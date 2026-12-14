@@ -3,7 +3,10 @@
   "builds": [
     {
       "src": "backend/server.js",
-      "use": "@vercel/node"
+      "use": "@vercel/node",
+      "config": {
+        "includeFiles": ["frontend/**"]
+      }
     },
     {
       "src": "frontend/**/*",
@@ -11,6 +14,10 @@
     }
   ],
   "routes": [
+    {
+      "src": "^/(dashboard|admin-users|assign-employees|bank-management|dealer-khata|my-khata|new-car-loan|new-lead|personal-loan|policy-management|profile|tier-management|used-car-loan|view-cases|view-lead)\\.html$",
+      "dest": "backend/server.js"
+    },
     {
       "src": "/api/(.*)",
       "dest": "backend/server.js"

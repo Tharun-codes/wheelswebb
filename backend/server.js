@@ -15,29 +15,15 @@ const pool = require("./db");
 
 
 const app = express();
-const allowedOrigins = [
-  ...(process.env.CORS_ORIGINS || "")
-    .split(",")
-    .map(origin => origin.trim().replace(/\/+$/, ""))
-    .filter(Boolean),
-  "https://wheelswebb-frontend.vercel.app",
-  "http://localhost:3000",
-  "http://localhost:5500"
-];
+const allowedOrigins = (process.env.CORS_ORIGINS || "")
+  .split(",")
+  .map(origin => origin.trim())
+  .filter(Boolean);
 app.use(cors({
   origin(origin, callback) {
     callback(null, !origin || allowedOrigins.includes(origin));
   },
-  credentials: true,
-  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-  allowedHeaders: [
-    "Content-Type",
-    "Authorization",
-    "X-Admin-Id",
-    "X-User-Id",
-    "X-Dealer-Id",
-    "X-User-Role"
-  ]
+  credentials: true
 }));
 app.use(express.json());
 
@@ -66,15 +52,16 @@ function getSessionToken(req) {
 }
 
 function setSessionCookie(req, res, token, maxAgeSeconds) {
-  const secure = process.env.NODE_ENV === "production" || process.env.VERCEL === "1";
   const attributes = [
     `${SESSION_COOKIE}=${token || ""}`,
     "Path=/",
     "HttpOnly",
-    secure ? "SameSite=None" : "SameSite=Lax",
+    "SameSite=Lax",
     `Max-Age=${maxAgeSeconds}`
   ];
-  if (secure) attributes.push("Secure");
+  if (process.env.NODE_ENV === "production" || process.env.VERCEL === "1") {
+    attributes.push("Secure");
+  }
   res.setHeader("Set-Cookie", attributes.join("; "));
 }
 
@@ -273,10 +260,6 @@ app.use(async (req, res, next) => {
     console.error("Protected page authentication error:", error);
     res.status(503).send("Unable to verify authentication");
   }
-});
-
-app.get("/", (req, res) => {
-  res.json({ status: "WheelsWeb API running" });
 });
 
 // Serve frontend files only after protected-page checks.
@@ -6585,9 +6568,20 @@ app.delete("/api/policy-fields/:id", async (req, res) => {
 });
 
 
-if (require.main === module) {
-  const PORT = process.env.PORT || 3001;
-  app.listen(PORT, () => console.log(`WheelsWeb API running on port ${PORT}`));
+// Start server in non-production; also export app for tests
+
+const PORT = process.env.PORT || 3001;
+
+if (process.env.NODE_ENV !== "production") {
+
+  app.listen(PORT, () => console.log(`🚀 Running locally on http://localhost:${PORT}`));
+
 }
 
+
+
+
+
 module.exports = app;
+
+// ... (rest of the code remains the same)

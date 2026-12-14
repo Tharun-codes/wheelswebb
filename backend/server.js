@@ -15,15 +15,29 @@ const pool = require("./db");
 
 
 const app = express();
-const allowedOrigins = (process.env.CORS_ORIGINS || "")
-  .split(",")
-  .map(origin => origin.trim().replace(/\/+$/, ""))
-  .filter(Boolean);
+const allowedOrigins = [
+  ...(process.env.CORS_ORIGINS || "")
+    .split(",")
+    .map(origin => origin.trim().replace(/\/+$/, ""))
+    .filter(Boolean),
+  "https://wheelswebb-frontend.vercel.app",
+  "http://localhost:3000",
+  "http://localhost:5500"
+];
 app.use(cors({
   origin(origin, callback) {
     callback(null, !origin || allowedOrigins.includes(origin));
   },
-  credentials: true
+  credentials: true,
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: [
+    "Content-Type",
+    "Authorization",
+    "X-Admin-Id",
+    "X-User-Id",
+    "X-Dealer-Id",
+    "X-User-Role"
+  ]
 }));
 app.use(express.json());
 

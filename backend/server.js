@@ -265,7 +265,7 @@ app.use(async (req, res, next) => {
     const user = await getAuthenticatedUser(req);
     if (!user) return res.redirect(302, "/index.html");
     if (ADMIN_ONLY_PAGES.has(requestedPage) && user.role !== "admin") {
-      return res.redirect(302, "/index.html");
+      return res.redirect(302, "/dashboard.html");
     }
     req.authUser = user;
     next();

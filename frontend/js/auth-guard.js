@@ -1,12 +1,27 @@
 (function () {
   const LOGIN_PATH = "/index.html";
+  const DASHBOARD_PATH = "/dashboard.html";
   const requiresAdmin = document.documentElement.dataset.requireAdmin === "true";
   let verificationId = 0;
 
   function redirect(path) {
-    localStorage.removeItem("user");
-    localStorage.removeItem("token");
+    try {
+      localStorage.removeItem("user");
+      localStorage.removeItem("token");
+    } catch (error) {
+      console.error("Unable to clear cached auth data:", error);
+    }
     window.location.replace(path);
+  }
+
+  function hasCachedUser() {
+    try {
+      const user = JSON.parse(localStorage.getItem("user") || "null");
+      return Boolean(user && user.id && user.role);
+    } catch (error) {
+      console.error("Unable to read cached user:", error);
+      return false;
+    }
   }
 
   async function verifySession() {
@@ -33,7 +48,7 @@
       localStorage.setItem("user", JSON.stringify(user));
 
       if (requiresAdmin && user.role !== "admin") {
-        redirect(LOGIN_PATH);
+        window.location.replace(DASHBOARD_PATH);
         return;
       }
 
@@ -66,6 +81,11 @@
       window.alert("Logout failed. Please try again.");
     }
   };
+
+  if (!hasCachedUser()) {
+    redirect(LOGIN_PATH);
+    return;
+  }
 
   verifySession();
   window.addEventListener("pageshow", event => {

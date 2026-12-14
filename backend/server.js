@@ -15,15 +15,28 @@ const pool = require("./db");
 
 
 const app = express();
-const allowedOrigins = (process.env.CORS_ORIGINS || "")
-  .split(",")
-  .map(origin => origin.trim())
-  .filter(Boolean);
+const allowedOrigins = new Set([
+  ...(process.env.CORS_ORIGINS || "")
+    .split(",")
+    .map(origin => origin.trim())
+    .filter(Boolean),
+  "https://wheelswebb-frontend.vercel.app",
+  "http://localhost:3000",
+  "http://localhost:5500"
+]);
 app.use(cors({
   origin(origin, callback) {
-    callback(null, !origin || allowedOrigins.includes(origin));
+    callback(null, !origin || allowedOrigins.has(origin));
   },
-  credentials: true
+  credentials: true,
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: [
+    "Content-Type",
+    "Authorization",
+    "x-admin-id",
+    "x-dealer-id",
+    "x-user-id"
+  ]
 }));
 app.use(express.json());
 
@@ -52,16 +65,15 @@ function getSessionToken(req) {
 }
 
 function setSessionCookie(req, res, token, maxAgeSeconds) {
+  const secure = process.env.NODE_ENV === "production" || process.env.VERCEL === "1";
   const attributes = [
     `${SESSION_COOKIE}=${token || ""}`,
     "Path=/",
     "HttpOnly",
-    "SameSite=Lax",
+    `SameSite=${secure ? "None" : "Lax"}`,
     `Max-Age=${maxAgeSeconds}`
   ];
-  if (process.env.NODE_ENV === "production" || process.env.VERCEL === "1") {
-    attributes.push("Secure");
-  }
+  if (secure) attributes.push("Secure");
   res.setHeader("Set-Cookie", attributes.join("; "));
 }
 

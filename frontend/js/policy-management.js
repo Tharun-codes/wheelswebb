@@ -1,10 +1,5 @@
 // ==================== Policy Management JS ====================
-const user = JSON.parse(localStorage.getItem("user"));
-
-if (!user || user.role !== "admin") {
-  alert("Admin access only");
-  window.location.href = "/dashboard.html";
-}
+let user = JSON.parse(localStorage.getItem("user") || "null");
 
 // ---- State ----
 let allBanks = [];
@@ -867,7 +862,11 @@ async function deletePolicy(id) {
 }
 
 // ==================== Init ====================
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
+  const verifiedUser = window.authReady ? await window.authReady : user;
+  if (!verifiedUser || verifiedUser.role !== "admin") return;
+  user = verifiedUser;
+
   fetchBanks();
   document.getElementById("pmBankSearch").addEventListener("input", e => renderBankList(e.target.value));
 });

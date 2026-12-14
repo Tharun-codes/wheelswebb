@@ -1,9 +1,5 @@
-const user = JSON.parse(localStorage.getItem("user"));
+let user = JSON.parse(localStorage.getItem("user") || "null");
 const escHtml = (v) => (window.escapeHtml ? window.escapeHtml(v) : String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c])));
-if (!user || user.role !== "admin") {
-  showToast("Admin access only");
-  location.href = "/dashboard.html";
-}
 
 let managers = [];
 let employees = [];
@@ -925,6 +921,10 @@ async function buildAssignmentMaps() {
 
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', async () => {
+  const verifiedUser = window.authReady ? await window.authReady : user;
+  if (!verifiedUser || verifiedUser.role !== "admin") return;
+  user = verifiedUser;
+
   await loadUsers();
 
   // render pure grids only

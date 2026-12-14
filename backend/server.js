@@ -41,7 +41,7 @@ const cspHeader = [
   "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com",
   "font-src 'self' https://cdnjs.cloudflare.com https://fonts.gstatic.com data:",
   "img-src 'self' data: https:",
-  `connect-src 'self' https://wheelsweb-mu.vercel.app ${Array.from(allowedOrigins).join(" ")}`,
+  `connect-src 'self' https://wheelswebb-backend.vercel.app ${Array.from(allowedOrigins).join(" ")}`,
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",

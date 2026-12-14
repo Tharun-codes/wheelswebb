@@ -1,11 +1,6 @@
 console.log('admin-users.js v2 loaded');
-const user = JSON.parse(localStorage.getItem("user"));
+let user = JSON.parse(localStorage.getItem("user") || "null");
 const esc = (v) => (window.escapeHtml ? window.escapeHtml(v) : String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c])));
-
-if (!user || user.role !== "admin") {
-  alert("Admin access only");
-  window.location.href = "/dashboard.html";
-}
 
 let allUsers = [];
 let editingUserId = null; // Track if we're editing a user
@@ -699,7 +694,7 @@ function formatRole(role) {
 
 
 /* ---------------- EVENTS ---------------- */
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("openCreateBtn")?.addEventListener("click", openCreate);
   document.getElementById("modalCancel")?.addEventListener("click", closeModal);
   document.getElementById("modalSubmit")?.addEventListener("click", submitModal);
@@ -726,6 +721,10 @@ roleSelect.addEventListener("change", e => {
 });
 
 
+
+  const verifiedUser = window.authReady ? await window.authReady : user;
+  if (!verifiedUser || verifiedUser.role !== "admin") return;
+  user = verifiedUser;
 
   loadUsers();
 });

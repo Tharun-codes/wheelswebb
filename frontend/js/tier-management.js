@@ -1,9 +1,4 @@
-const user = JSON.parse(localStorage.getItem("user") || "null");
-
-if (!user || user.role !== "admin") {
-  alert("Admin access only");
-  window.location.href = "/dashboard.html";
-}
+let user = JSON.parse(localStorage.getItem("user") || "null");
 
 const tierNames = ["Tier 1", "Tier 2", "Tier 3", "Tier 4", "Stopped Models"];
 let banks = [];
@@ -600,4 +595,9 @@ async function removeTier(id) {
 }
 
 document.getElementById("tierBankSearch").addEventListener("input", renderBankList);
-loadBanks();
+(async () => {
+  const verifiedUser = window.authReady ? await window.authReady : user;
+  if (!verifiedUser || verifiedUser.role !== "admin") return;
+  user = verifiedUser;
+  loadBanks();
+})();

@@ -32,10 +32,10 @@
         headers: { "Accept": "application/json" }
       });
 
-      if (currentVerification !== verificationId) return;
+      if (currentVerification !== verificationId) return null;
       if (response.status === 401) {
         redirect(LOGIN_PATH);
-        return;
+        return null;
       }
       if (!response.ok) throw new Error("Unable to verify your session");
 
@@ -45,7 +45,7 @@
 
       if (requiresAdmin && user.role !== "admin") {
         window.location.replace(DASHBOARD_PATH);
-        return;
+        return null;
       }
 
       const hideStyle = document.getElementById("auth-guard-style");
@@ -54,10 +54,12 @@
       else document.addEventListener("DOMContentLoaded", () => {
         if (currentVerification === verificationId) document.body.style.display = "";
       }, { once: true });
+      return user;
     } catch (error) {
-      if (currentVerification !== verificationId) return;
+      if (currentVerification !== verificationId) return null;
       console.error("Authentication check failed:", error);
       redirect(LOGIN_PATH);
+      return null;
     }
   }
 
@@ -78,8 +80,8 @@
     }
   };
 
-  verifySession();
+  window.authReady = verifySession();
   window.addEventListener("pageshow", event => {
-    if (event.persisted) verifySession();
+    if (event.persisted) window.authReady = verifySession();
   });
 })();

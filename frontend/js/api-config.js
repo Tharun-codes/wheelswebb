@@ -9,7 +9,7 @@
     ? ""
     : (isStaticDevPort
       ? "http://localhost:3001"
-      : (isSeparateFrontend ? "https://wheelsweb-mu.vercel.app" : ""));
+      : (isSeparateFrontend ? "https://wheelswebb-backend.vercel.app" : ""));
   const originalFetch = window.fetch.bind(window);
 
   window.API_BASE_URL = apiBaseUrl;

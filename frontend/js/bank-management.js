@@ -1,10 +1,5 @@
 // Bank Management JS Module
-const user = JSON.parse(localStorage.getItem("user"));
-
-if (!user || user.role !== "admin") {
-  alert("Admin access only");
-  window.location.href = "/dashboard.html";
-}
+let user = JSON.parse(localStorage.getItem("user") || "null");
 
 let allBanks = [];
 let selectedBankId = null;
@@ -443,7 +438,11 @@ function escapeHtml(str) {
 }
 
 // Initialise page on load
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
+  const verifiedUser = window.authReady ? await window.authReady : user;
+  if (!verifiedUser || verifiedUser.role !== "admin") return;
+  user = verifiedUser;
+
   // Load banks list
   fetchBanks();
 

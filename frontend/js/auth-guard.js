@@ -5,23 +5,9 @@
   let verificationId = 0;
 
   function redirect(path) {
-    try {
-      localStorage.removeItem("user");
-      localStorage.removeItem("token");
-    } catch (error) {
-      console.error("Unable to clear cached auth data:", error);
-    }
+    localStorage.removeItem("user");
+    localStorage.removeItem("token");
     window.location.replace(path);
-  }
-
-  function hasCachedUser() {
-    try {
-      const user = JSON.parse(localStorage.getItem("user") || "null");
-      return Boolean(user && user.id && user.role);
-    } catch (error) {
-      console.error("Unable to read cached user:", error);
-      return false;
-    }
   }
 
   async function verifySession() {
@@ -81,11 +67,6 @@
       window.alert("Logout failed. Please try again.");
     }
   };
-
-  if (!hasCachedUser()) {
-    redirect(LOGIN_PATH);
-    return;
-  }
 
   verifySession();
   window.addEventListener("pageshow", event => {
